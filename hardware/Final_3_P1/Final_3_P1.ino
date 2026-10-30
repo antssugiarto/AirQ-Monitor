@@ -6,9 +6,9 @@
 
 const char* WIFI_SSID     = "Sianindo";
 const char* WIFI_PASSWORD = "laliikaku";
-const char* SERVER_URL    = "https://sternness-impish-epilogue.ngrok-free.dev/api/sensor-data";
+const char* SERVER_URL    = "https://airqmonitor-id.vercel.app/api/sensor-data";
 
-const char* DEVICE_ID = "H2GMTUZ3EH";
+const char* DEVICE_ID = "10547TNLXR";
 
 const uint8_t PM_LED_PIN     = D5;
 const uint8_t GREEN_LED_PIN  = D6;
@@ -278,10 +278,9 @@ void sendDataToServer() {
     return;
   }
 
-  if (!isfinite(pmValueUGM3) || !isfinite(coValueUGM3)) {
-    Serial.println("[Kirim] Data sensor tidak valid, melewati pengiriman.");
-    return;
-  }
+  // Kirim 0 jika sensor tidak valid agar server dapat mendeteksi status Bermasalah
+  float sendPm25 = isfinite(pmValueUGM3) ? pmValueUGM3 : 0.0f;
+  float sendCo   = isfinite(coValueUGM3) ? coValueUGM3 : 0.0f;
 
   HTTPClient http;
   bool isHttps = String(SERVER_URL).startsWith("https://");
@@ -305,8 +304,8 @@ void sendDataToServer() {
 
   String payload = "{";
   payload += "\"device_id\":\"" + String(DEVICE_ID) + "\",";
-  payload += "\"pm25\":"        + String(pmValueUGM3, 2) + ",";
-  payload += "\"co\":"          + String(coValueUGM3, 2);
+  payload += "\"pm25\":"        + String(sendPm25, 2) + ",";
+  payload += "\"co\":"          + String(sendCo, 2);
   payload += "}";
 
   int httpCode = http.POST(payload);
