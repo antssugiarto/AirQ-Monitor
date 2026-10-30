@@ -161,7 +161,11 @@ export async function setDeviceOffline(deviceId: string) {
   const wasAlreadyOffline = !device.is_active
 
   const supabase = createAdminClient()
-  await supabase.from('devices').update({ is_active: false }).eq('id', deviceId)
+  await supabase.from('devices').update({
+    is_active: false,
+    sensor_pm25_status: null,
+    sensor_co_status: null,
+  }).eq('id', deviceId)
 
   if (!wasAlreadyOffline) {
     const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))

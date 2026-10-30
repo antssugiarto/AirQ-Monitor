@@ -344,10 +344,11 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
     }
   }, [supabase])
 
-  const isOnline = (dev: DeviceWithLocation) =>
-    dev.is_active !== false && dev.last_seen_at
-      ? new Date().getTime() - new Date(dev.last_seen_at).getTime() < 5 * 60 * 1000
-      : false
+  const isOnline = (dev: DeviceWithLocation) => {
+    if (dev.is_active === false) return false
+    if (!dev.last_seen_at) return false
+    return new Date().getTime() - new Date(dev.last_seen_at).getTime() < 5 * 60 * 1000
+  }
 
   const getDeviceStatus = (dev: DeviceWithLocation): DeviceStatus => {
     if (!isOnline(dev)) return 'Nonaktif'
