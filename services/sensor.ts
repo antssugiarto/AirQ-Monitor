@@ -1,0 +1,423 @@
+import { evaluateAirQuality } from '@/lib/fuzzy'
+import { calculateMasterISPU } from '@/lib/ispu/formula'
+import {
+  AirQualityStatus,
+  DeviceStatus,
+  TwentyFourHourAverage,
+  SensorReading,
+  AirQualityResult,
+} from '@/types'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { getDeviceById, updateDeviceLastSeen } from '@/repositories/devices'
+import { insertSensorReading } from '@/repositories/sensor-readings'
+import { insertAirQualityResult } from '@/repositories/air-quality'
+import { sendAdminNotification } from '@/services/notification'
+import { sendPublicPushNotification, shouldSendPublicPush } from '@/services/push'
+import { broadcastSensorUpdate } from '@/services/realtime'
+
+const OFFLINE_THRESHOLD_MS = 5 * 60 * 1000
+const SENSOR_DEAD_THRESHOLD = 0
+
+const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
+const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
+
+interface SensorInput {
+  device_id: string
+  pm25: number
+  co: number
+  force_recalculate?: boolean
+  ignore_24h_constraint?: boolean
+}
+
+async function getAdminContact(): Promise<{ email: string; telegramChatId: string | null }> {
+  const supabase = createAdminClient()
+  const { data } = await supabase
+    .from('users')
+    .select('email, telegram_chat_id')
+    .limit(1)
+    .single()
+
+  return {
+    email:          data?.email          ?? '',
+    telegramChatId: data?.telegram_chat_id ?? null,
+  }
+}
+
+function computeDeviceStatus(pm25: number, co: number): {
+  status: DeviceStatus
+  pm25Status: 'Aktif' | 'Bermasalah'
+  coStatus:   'Aktif' | 'Bermasalah'
+  message: string
+} {
+  const pm25Dead = pm25 <= SENSOR_DEAD_THRESHOLD || isNaN(pm25)
+  const coDead   = co   <= SENSOR_DEAD_THRESHOLD || isNaN(co)
+
+  if (pm25Dead || coDead) {
+    return {
+      status:     'Bermasalah',
+      pm25Status: 'Bermasalah',
+      coStatus:   'Bermasalah',
+      message:    'Sensor perangkat bermasalah atau tidak merespons.',
+    }
+  }
+
+  return {
+    status:     'Aktif',
+    pm25Status: 'Aktif',
+    coStatus:   'Aktif',
+    message:    'Perangkat aktif. Semua sensor berfungsi normal.',
+  }
+}
+
+async function updateDeviceSensorStatus(
+  deviceId: string,
+  pm25Status: 'Aktif' | 'Bermasalah',
+  coStatus:   'Aktif' | 'Bermasalah',
+) {
+  const supabase = createAdminClient()
+  await supabase
+    .from('devices')
+    .update({ sensor_pm25_status: pm25Status, sensor_co_status: coStatus })
+    .eq('id', deviceId)
+}
+
+/**
+ * Mengambil rata-rata pembacaan konsentrasi PM2.5 dan CO dalam 24 jam terakhir.
+ * Sesuai Permen LHK No. 14 Tahun 2020 Pasal 6 ayat (1):
+ * Perhitungan ISPU dilakukan dari data pemantauan 24 jam secara terus-menerus.
+ */
+async function getTwentyFourHourAverageReadings(
+  deviceId: string,
+  fallbackPm25: number,
+  fallbackCo: number
+): Promise<{ 
+  avgPm25: number; 
+  avgCo: number; 
+  sampleCount: number;
+  is24HourComplete: boolean;
+  timeSpanHours: number;
+}> {
+  try {
+    const supabase = createAdminClient()
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+
+    const { data: readings, error } = await supabase
+      .from('sensor_readings')
+      .select('pm25, co, created_at')
+      .eq('device_id', deviceId)
+      .gte('created_at', twentyFourHoursAgo)
+      .order('created_at', { ascending: true })
+
+    if (error || !readings || readings.length === 0) {
+      return {
+        avgPm25: Number(fallbackPm25.toFixed(1)),
+        avgCo: Number(fallbackCo.toFixed(1)),
+        sampleCount: 1,
+        is24HourComplete: false,
+        timeSpanHours: 0,
+      }
+    }
+
+    const earliest = new Date(readings[0].created_at).getTime()
+    const latest   = new Date(readings[readings.length - 1].created_at).getTime()
+    const timeSpanHours = Number(((latest - earliest) / (60 * 60 * 1000)).toFixed(1))
+
+    const sumPm25 = readings.reduce((acc, r) => acc + (Number(r.pm25) || 0), 0)
+    const sumCo   = readings.reduce((acc, r) => acc + (Number(r.co) || 0), 0)
+    const count   = readings.length
+
+    const avgPm25 = Number((sumPm25 / count).toFixed(1))
+    const avgCo   = Number((sumCo / count).toFixed(1))
+
+    // Syarat kelengkapan 24 jam sesuai Permen LHK No. 14/2020:
+    // Akumulasi data harus membentang minimal 23.5 jam dan memiliki minimal 10 titik sampel
+    const is24HourComplete = timeSpanHours >= 23.5 && count >= 10
+
+    return {
+      avgPm25,
+      avgCo,
+      sampleCount: count,
+      is24HourComplete,
+      timeSpanHours,
+    }
+  } catch (err) {
+    console.error('[sensor] Gagal menghitung rata-rata 24 jam sensor, menggunakan nilai terkini:', err)
+    return {
+      avgPm25: Number(fallbackPm25.toFixed(1)),
+      avgCo: Number(fallbackCo.toFixed(1)),
+      sampleCount: 1,
+      is24HourComplete: false,
+      timeSpanHours: 0,
+    }
+  }
+}
+
+// Handler utama alur data sensor dan status perangkat
+
+export async function setDeviceOffline(deviceId: string) {
+  const device = await getDeviceById(deviceId)
+  if (!device) throw new Error('Device not found')
+
+  const wasAlreadyOffline = !device.is_active
+
+  const supabase = createAdminClient()
+  await supabase.from('devices').update({ is_active: false }).eq('id', deviceId)
+
+  if (!wasAlreadyOffline) {
+    const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
+    await sendAdminNotification({
+      deviceId: device.id,
+      deviceName: device.name,
+      status: 'Nonaktif',
+      message: 'Perangkat nonaktif atau tidak mengirimkan data.',
+      recipientEmail: email,
+      telegramChatId,
+    })
+  }
+
+  return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: !wasAlreadyOffline }
+}
+
+export async function processSensorData(params: SensorInput) {
+  const device = await getDeviceById(params.device_id)
+  if (!device) throw new Error('Device not found')
+
+  // Jika perangkat sebelumnya Nonaktif (is_active = false), aktifkan kembali karena perangkat mengirim data
+  const wasInactive = !device.is_active
+  if (wasInactive) {
+    const supabase = createAdminClient()
+    await supabase.from('devices').update({ is_active: true }).eq('id', device.id)
+    device.is_active = true
+  }
+
+  // 1. Cek apakah perangkat sebelumnya offline/nonaktif
+  const wasOffline =
+    wasInactive ||
+    !device.last_seen_at ||
+    Date.now() - new Date(device.last_seen_at).getTime() > OFFLINE_THRESHOLD_MS
+
+  // 2. Hitung status kesehatan sensor dari pembacaan
+  const { status, pm25Status, coStatus, message } = computeDeviceStatus(params.pm25, params.co)
+
+  // 3. Deteksi perubahan status untuk pemicu notifikasi admin
+  const prevPm25Status = device.sensor_pm25_status ?? 'Aktif'
+  const prevCoStatus   = device.sensor_co_status   ?? 'Aktif'
+  const prevStatus: DeviceStatus =
+    wasOffline                                          ? 'Nonaktif' :
+    (prevPm25Status === 'Bermasalah' || prevCoStatus === 'Bermasalah') ? 'Bermasalah' :
+    'Aktif'
+
+  const statusChanged = prevStatus !== status
+
+  // 4. Simpan pembacaan sensor mentah (dicatat setiap 5 detik)
+  const reading = await insertSensorReading({
+    device_id: params.device_id,
+    pm25:      params.pm25,
+    co:        params.co,
+  })
+
+  // 5. Evaluasi ISPU dan fuzzy logic tepat pada setiap pergantian jam genap (01:00, 02:00, dst.)
+  // Sesuai Permen LHK No. 14/2020 Pasal 6 ayat (1):
+  // Perhitungan ISPU dilakukan setiap 1 jam dari data pemantauan 24 jam secara terus-menerus.
+  const supabase = createAdminClient()
+  const now = new Date()
+  const currentHourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0)
+
+  // Ambil record hasil ISPU terakhir untuk perangkat ini
+  const { data: latestResult } = await supabase
+    .from('air_quality_results')
+    .select('*, sensor_readings(*)')
+    .eq('device_id', device.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const alreadyCalculatedThisHour =
+    latestResult && new Date(latestResult.created_at).getTime() >= currentHourStart.getTime()
+
+  const shouldRecalculate = !alreadyCalculatedThisHour || params.force_recalculate === true
+
+  let result: (AirQualityResult & { sensor_readings?: SensorReading | null }) | null = null
+  let isHourlyRecalculated = false
+  let fuzzyDetails: ReturnType<typeof evaluateAirQuality> | null = null
+  let ispuOfficial: ReturnType<typeof calculateMasterISPU> | null = null
+  let avg24h: TwentyFourHourAverage | null = null
+
+  if (!shouldRecalculate && latestResult) {
+    // Jam berjalan: tetap gunakan hasil ISPU jam ini dan sertakan pembacaan sensor terbaru
+    result = {
+      ...latestResult,
+      sensor_readings: reading,
+    }
+    isHourlyRecalculated = false
+  } else {
+    // Memasuki jam genap baru atau paksa hitung ulang: hitung ISPU berdasarkan 24 jam ke belakang
+    avg24h = await getTwentyFourHourAverageReadings(device.id, params.pm25, params.co)
+
+    let fuzzyScore = 0
+    let airQualityStatus: AirQualityStatus = 'Mengumpulkan data'
+    let dominantPollutant: string | null = null
+
+    const isComplete = avg24h.is24HourComplete || params.ignore_24h_constraint === true
+
+    if (isComplete) {
+      const fuzzy = evaluateAirQuality(avg24h.avgPm25, avg24h.avgCo)
+      fuzzyDetails = fuzzy
+      ispuOfficial = calculateMasterISPU(avg24h.avgPm25, avg24h.avgCo)
+      fuzzyScore = fuzzy.score
+      airQualityStatus = fuzzy.status as AirQualityStatus
+      dominantPollutant = fuzzy.dominantPollutant
+    }
+
+    result = await insertAirQualityResult({
+      reading_id:         reading.id,
+      device_id:          device.id,
+      fuzzy_score:        fuzzyScore,
+      status:             airQualityStatus,
+      dominant_pollutant: dominantPollutant,
+    })
+    result.sensor_readings = reading
+    isHourlyRecalculated = true
+
+    // Kirim Web Push publik hanya jika siklus jam genap (atau pengujian) memicu perubahan status ke/di dalam zona bahaya
+    if (isComplete && airQualityStatus !== 'Mengumpulkan data') {
+      const { data: deviceLoc } = await supabase
+        .from('devices')
+        .select('locations(name)')
+        .eq('id', device.id)
+        .single()
+
+      const locationName = (deviceLoc?.locations as { name?: string } | null)?.name ?? device.name
+      const prevAirQualityStatus = (latestResult?.status as AirQualityStatus | null) ?? null
+
+      lastRealtimePushRecord.set(device.id, { status: airQualityStatus, timestamp: Date.now() })
+
+      sendPublicPushNotification({
+        locationName,
+        airQualityStatus,
+        prevAirQualityStatus,
+        fuzzyScore,
+        pm25:                avg24h.avgPm25,
+        co:                  avg24h.avgCo,
+        airQualityResultId:  result.id,
+        dominantPollutant,
+      }).catch(err => console.error('[sensor] Gagal kirim push publik:', err))
+    }
+  }
+
+  // 6. Perbarui last_seen_at dan status sensor perangkat
+  await updateDeviceLastSeen(device.id)
+  await updateDeviceSensorStatus(device.id, pm25Status, coStatus)
+
+  // 7. Kirim notifikasi ke admin bila ada perubahan status
+  if (statusChanged) {
+    const notifMessage = status === 'Aktif'
+      ? 'Perangkat aktif. Semua sensor berfungsi normal.'
+      : message
+
+    getAdminContact().then(({ email, telegramChatId }) => {
+      sendAdminNotification({
+        deviceId:       device.id,
+        deviceName:     device.name,
+        status,
+        message:        notifMessage,
+        recipientEmail: email,
+        telegramChatId,
+      })
+    }).catch(err => {
+      console.error('[sensor] Gagal ambil kontak admin:', err)
+      sendAdminNotification({
+        deviceId:       device.id,
+        deviceName:     device.name,
+        status,
+        message:        notifMessage,
+        recipientEmail: '',
+        telegramChatId: null,
+      })
+    })
+  }
+
+  // 8. Evaluasi ISPU instan (real-time) dan kirim broadcast ke klien
+  const realtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
+  const realtimeResult = {
+    fuzzy_score: realtimeFuzzy.score,
+    status: realtimeFuzzy.status as AirQualityStatus,
+    dominant_pollutant: realtimeFuzzy.dominantPollutant,
+  }
+
+  // Deteksi perubahan status waktu nyata untuk pemicu notifikasi push publik
+  let prevRealtimeStatus = lastRealtimeStatusMap.get(device.id)
+  if (!prevRealtimeStatus) {
+    const { data: prevReadings } = await supabase
+      .from('sensor_readings')
+      .select('pm25, co')
+      .eq('device_id', device.id)
+      .neq('id', reading.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+
+    if (prevReadings && prevReadings.length > 0) {
+      const prevFuzzy = evaluateAirQuality(Number(prevReadings[0].pm25), Number(prevReadings[0].co))
+      prevRealtimeStatus = prevFuzzy.status as AirQualityStatus
+    } else {
+      prevRealtimeStatus = 'Baik'
+    }
+  }
+
+  lastRealtimeStatusMap.set(device.id, realtimeResult.status)
+
+  if (shouldSendPublicPush(prevRealtimeStatus, realtimeResult.status)) {
+    const nowTs = Date.now()
+    const lastPush = lastRealtimePushRecord.get(device.id)
+    const isSpam = lastPush && (
+      (lastPush.status === realtimeResult.status && nowTs - lastPush.timestamp < 60_000) ||
+      (nowTs - lastPush.timestamp < 15_000)
+    )
+
+    if (!isSpam) {
+      lastRealtimePushRecord.set(device.id, { status: realtimeResult.status, timestamp: nowTs })
+
+      const { data: deviceLoc } = await supabase
+        .from('devices')
+        .select('locations(name)')
+        .eq('id', device.id)
+        .single()
+
+      const locationName = (deviceLoc?.locations as { name?: string } | null)?.name ?? device.name
+
+      sendPublicPushNotification({
+        locationName,
+        airQualityStatus: realtimeResult.status,
+        prevAirQualityStatus: prevRealtimeStatus,
+        fuzzyScore: realtimeResult.fuzzy_score,
+        pm25: params.pm25,
+        co: params.co,
+        airQualityResultId: result?.id || null,
+        dominantPollutant: realtimeResult.dominant_pollutant,
+      }).catch(err => console.error('[sensor] Gagal kirim push waktu nyata:', err))
+    }
+  }
+
+  broadcastSensorUpdate({
+    deviceId: device.id,
+    reading,
+    result,
+    realtimeResult,
+    isHourlyRecalculated,
+    status,
+    twentyFourHourAverage: avg24h,
+  }).catch(err => console.error('[sensor] Broadcast error:', err))
+
+  return {
+    reading,
+    result,
+    realtimeResult,
+    fuzzyDetails,
+    ispuOfficial,
+    twentyFourHourAverage: avg24h,
+    status,
+    statusChanged,
+    isHourlyRecalculated,
+  }
+}
+
