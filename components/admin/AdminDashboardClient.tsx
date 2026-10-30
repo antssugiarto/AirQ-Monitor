@@ -18,7 +18,7 @@ export type DeviceSummary = {
 function isOnline(device: DeviceSummary): boolean {
   if (device.is_active === false) return false
   if (!device.last_seen_at) return false
-  return Date.now() - new Date(device.last_seen_at).getTime() < 5 * 60 * 1000
+  return Date.now() - new Date(device.last_seen_at).getTime() < 15 * 1000
 }
 
 function getDeviceStatus(device: DeviceSummary): DeviceStatus {
@@ -56,11 +56,11 @@ export default function AdminDashboardClient({
     })
   }, [devices])
 
-  // Timer interval setiap 10 detik agar status online/offline ter-update otomatis saat waktu berjalan
+  // Timer interval setiap 5 detik agar status online/offline ter-update otomatis saat waktu berjalan
   useEffect(() => {
     const timer = setInterval(() => {
       setTick(t => t + 1)
-    }, 10000)
+    }, 5000)
     return () => clearInterval(timer)
   }, [])
 

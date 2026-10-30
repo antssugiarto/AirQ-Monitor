@@ -56,6 +56,16 @@ export default function AdminLayoutClient({ children, topbarRight }: Props) {
     return () => window.removeEventListener('resize', closeMobile)
   }, [])
 
+  // Pengecekan status perangkat offline setiap 5 detik saat halaman admin aktif
+  useEffect(() => {
+    const checkOffline = () => {
+      fetch('/api/check-devices').catch(() => {})
+    }
+    checkOffline()
+    const timer = setInterval(checkOffline, 5000)
+    return () => clearInterval(timer)
+  }, [])
+
   if (!isReady) {
     return <BrandLoading fullScreen={true} />
   }

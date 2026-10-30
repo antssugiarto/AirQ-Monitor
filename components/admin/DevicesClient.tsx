@@ -120,7 +120,7 @@ function AddDeviceModal({ onClose, onAdded, locations }: { onClose: () => void; 
 function DetailModal({ device, onClose }: { device: DeviceWithLocation; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const online = device.is_active !== false && (device.last_seen_at
-    ? new Date().getTime() - new Date(device.last_seen_at).getTime() < 5 * 60 * 1000
+    ? new Date().getTime() - new Date(device.last_seen_at).getTime() < 15 * 1000
     : false)
 
   const handleCopy = () => {
