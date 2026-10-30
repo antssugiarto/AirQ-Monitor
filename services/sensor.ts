@@ -15,7 +15,7 @@ import { sendAdminNotification } from '@/services/notification'
 import { sendPublicPushNotification, shouldSendPublicPush } from '@/services/push'
 import { broadcastSensorUpdate } from '@/services/realtime'
 
-const OFFLINE_THRESHOLD_MS = 5 * 60 * 1000
+const OFFLINE_THRESHOLD_MS = 15 * 1000
 const SENSOR_DEAD_THRESHOLD = 0
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
