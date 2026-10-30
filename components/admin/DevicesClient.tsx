@@ -37,21 +37,8 @@ function StatusText({ status }: { status: string }) {
   return <span className={`text-[13px] font-medium ${colors[status] || 'text-[#8C8C8C]'}`}>{displayStatus}</span>
 }
 
-function SensorRow({ label, status }: { label: string; status: string }) {
-  return (
-    <div className="flex items-center justify-between py-3 border-b border-[#E5E2DC] last:border-0">
-      <span className="text-[13px] text-[#595959]">{label}</span>
-      <StatusText status={status} />
-    </div>
-  )
-}
-
 function ModalLabel({ children }: { children: React.ReactNode }) {
   return <label className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">{children}</label>
-}
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase mb-3">{children}</p>
 }
 
 function generateDeviceId(): string {
@@ -144,45 +131,35 @@ function DetailModal({ device, onClose }: { device: DeviceWithLocation; onClose:
 
   return (
     <ModalShell title="Detail Perangkat" onClose={onClose}>
-      <div className="p-6 space-y-6">
-        <div>
-          <SectionLabel>Identitas</SectionLabel>
-          <div className="divide-y divide-[#E5E2DC] border border-[#E5E2DC]">
-            {[
-              {
-                label: 'ID Perangkat',
-                value: (
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12px]">{device.id}</span>
-                    <button
-                      type="button"
-                      onClick={handleCopy}
-                      title="Salin ID Perangkat"
-                      className="p-1 text-[#8C8C8C] hover:text-[#2A2A2A] hover:bg-[#EAE8E4] transition-colors"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                    </button>
-                  </div>
-                )
-              },
-              { label: 'Nama',           value: device.name },
-              { label: 'Lokasi',         value: device.locations?.name ?? <span className="text-[#8C8C8C]">Belum dipasang</span> },
-              { label: 'Status',         value: <StatusText status={!online ? 'Nonaktif' : (device.sensor_pm25_status === 'Bermasalah' || device.sensor_co_status === 'Bermasalah') ? 'Bermasalah' : 'Aktif'} /> },
-              { label: 'Terakhir Aktif', value: online ? 'Sekarang' : device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('id-ID') : 'Belum pernah' },
-            ].map(row => (
-              <div key={row.label} className="flex items-center justify-between px-4 py-3">
-                <span className="text-[13px] text-[#595959]">{row.label}</span>
-                <span className="text-[13px] font-medium text-[#2A2A2A]">{row.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div>
-          <SectionLabel>Detail Sensor</SectionLabel>
-          <div className="border border-[#E5E2DC] px-4">
-            <SensorRow label="Sensor PM2.5" status={!online ? 'Nonaktif' : (device.sensor_pm25_status || 'Nonaktif')} />
-            <SensorRow label="Sensor CO"    status={!online ? 'Nonaktif' : (device.sensor_co_status    || 'Nonaktif')} />
-          </div>
+      <div className="p-6">
+        <div className="divide-y divide-[#E5E2DC] border border-[#E5E2DC]">
+          {[
+            {
+              label: 'ID Perangkat',
+              value: (
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[12px]">{device.id}</span>
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    title="Salin ID Perangkat"
+                    className="p-1 text-[#8C8C8C] hover:text-[#2A2A2A] hover:bg-[#EAE8E4] transition-colors"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              )
+            },
+            { label: 'Nama',           value: device.name },
+            { label: 'Lokasi',         value: device.locations?.name ?? <span className="text-[#8C8C8C]">Belum dipasang</span> },
+            { label: 'Status',         value: <StatusText status={!online ? 'Nonaktif' : (device.sensor_pm25_status === 'Bermasalah' || device.sensor_co_status === 'Bermasalah') ? 'Bermasalah' : 'Aktif'} /> },
+            { label: 'Terakhir Aktif', value: online ? 'Sekarang' : device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('id-ID') : 'Belum pernah' },
+          ].map(row => (
+            <div key={row.label} className="flex items-center justify-between px-4 py-3">
+              <span className="text-[13px] text-[#595959]">{row.label}</span>
+              <span className="text-[13px] font-medium text-[#2A2A2A]">{row.value}</span>
+            </div>
+          ))}
         </div>
       </div>
     </ModalShell>
