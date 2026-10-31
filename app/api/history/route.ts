@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { evaluateAirQuality } from '@/lib/fuzzy'
+import { SENSOR_PM25_MAX_THRESHOLD, SENSOR_CO_MAX_THRESHOLD } from '@/services/sensor'
 
 export const revalidate = 0
 
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
     const cleanSensorData = sensorData.filter(row => {
       const p = Number(row.pm25) || 0
       const c = Number(row.co) || 0
-      return p <= 2000 && c <= 200000
+      return p <= SENSOR_PM25_MAX_THRESHOLD && c <= SENSOR_CO_MAX_THRESHOLD
     })
 
     if (timeframe === '5s' || timeframe === '30s') {
@@ -103,7 +104,7 @@ export async function GET(request: Request) {
     if (!reading) return true
     const p = Number(reading.pm25) || 0
     const c = Number(reading.co) || 0
-    return p <= 2000 && c <= 200000
+    return p <= SENSOR_PM25_MAX_THRESHOLD && c <= SENSOR_CO_MAX_THRESHOLD
   })
 
   const grouped: Record<number, { created_at: string }> = {}

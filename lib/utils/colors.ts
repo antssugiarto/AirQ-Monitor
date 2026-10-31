@@ -1,20 +1,3 @@
-// Kembalikan class Tailwind CSS berdasarkan status kualitas udara
-// Sesuai Permen LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020 (Lampiran II):
-// Baik = Hijau, Sedang = Biru, Tidak Sehat = Kuning, Sangat Tidak Sehat = Merah, Berbahaya = Hitam
-export function getStatusColor(status: string): string {
-  switch (status) {
-    case 'Baik':               return 'text-emerald-600'
-    case 'Sedang':             return 'text-blue-600'
-    case 'Tidak Sehat':        return 'text-amber-500'
-    case 'Sangat Tidak Sehat': return 'text-red-600'
-    case 'Berbahaya':          return 'text-black'
-    case 'Perangkat Nonaktif': return 'text-red-600'
-    case 'Perangkat Bermasalah': return 'text-amber-500'
-    case 'Mengumpulkan data':  return 'text-[#8C8C8C]'
-    default:                   return 'text-gray-500'
-  }
-}
-
 // Kembalikan kode warna HEX berdasarkan status kualitas udara
 // Sesuai Permen LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020 (Lampiran II):
 // Baik = Hijau, Sedang = Biru, Tidak Sehat = Kuning, Sangat Tidak Sehat = Merah, Berbahaya = Hitam
