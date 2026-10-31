@@ -14,14 +14,14 @@ const INPUT_DISABLED = 'border-[#E5E2DC] bg-[#F0EDE8] text-[#8C8C8C] cursor-not-
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <label className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">
+    <label className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase leading-snug">
       {children}
     </label>
   )
 }
 
 function Field({ label, id, type = "text", value, onChange, placeholder, hint, disabled = false, error, right }: {
-  label: string; id: string; type?: string; value: string
+  label: React.ReactNode; id: string; type?: string; value: string
   onChange: (v: string) => void; placeholder?: string; hint?: string
   disabled?: boolean; error?: string; right?: React.ReactNode
 }) {
@@ -75,7 +75,7 @@ function FormSection({ label, description, children }: { label: string; descript
           <p className="text-[13px] font-semibold text-[#2A2A2A]">{label}</p>
           <p className="text-[12px] text-[#8C8C8C] mt-1 leading-relaxed">{description}</p>
         </div>
-        <div className="flex-1 min-w-0 space-y-4">{children}</div>
+        <div className="w-full sm:flex-1 min-w-0 space-y-4">{children}</div>
       </div>
     </div>
   )
@@ -380,24 +380,43 @@ export default function ProfileClient() {
         {/* Password */}
         <FormSection label="Password" description="Gunakan password yang kuat dan tidak mudah ditebak.">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Field label="Password Lama" id="currentPassword" type={showCurrent ? "text" : "password"} value={currentPassword}
+            <Field
+              label={<>PASSWORD<br className="hidden sm:inline" /> LAMA</>}
+              id="currentPassword"
+              type={showCurrent ? "text" : "password"}
+              value={currentPassword}
               onChange={v => { setCurrentPassword(v); if (passErrors.current) setPassErrors(p => ({ ...p, current: undefined })) }}
-              placeholder="Password Lama" error={passErrors.current}
+              placeholder="Password Lama"
+              error={passErrors.current}
               right={<button type="button" onClick={() => setShowCurrent(s => !s)} className="text-[#8C8C8C] hover:text-[#2A2A2A] transition-colors">
                 {showCurrent ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>} />
-            <Field label="Password Baru" id="newPassword" type={showNew ? "text" : "password"} value={newPassword}
+              </button>}
+            />
+            <Field
+              label={<>PASSWORD<br className="hidden sm:inline" /> BARU</>}
+              id="newPassword"
+              type={showNew ? "text" : "password"}
+              value={newPassword}
               onChange={v => { setNewPassword(v); if (passErrors.newPass) setPassErrors(p => ({ ...p, newPass: undefined })) }}
-              placeholder="Password Baru" hint={!passErrors.newPass ? "Minimal 8 karakter." : undefined} error={passErrors.newPass}
+              placeholder="Password Baru"
+              hint={!passErrors.newPass ? "Minimal 8 karakter." : undefined}
+              error={passErrors.newPass}
               right={<button type="button" onClick={() => setShowNew(s => !s)} className="text-[#8C8C8C] hover:text-[#2A2A2A] transition-colors">
                 {showNew ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>} />
-            <Field label="Konfirmasi Password" id="confirmPassword" type={showConfirm ? "text" : "password"} value={confirmPassword}
+              </button>}
+            />
+            <Field
+              label={<>KONFIRMASI<br className="hidden sm:inline" /> PASSWORD</>}
+              id="confirmPassword"
+              type={showConfirm ? "text" : "password"}
+              value={confirmPassword}
               onChange={v => { setConfirmPassword(v); if (passErrors.confirm) setPassErrors(p => ({ ...p, confirm: undefined })) }}
-              placeholder="Konfirmasi Password" error={passErrors.confirm}
+              placeholder="Konfirmasi Password"
+              error={passErrors.confirm}
               right={<button type="button" onClick={() => setShowConfirm(s => !s)} className="text-[#8C8C8C] hover:text-[#2A2A2A] transition-colors">
                 {showConfirm ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>} />
+              </button>}
+            />
           </div>
           {passStatus && <StatusAlert type={passStatus.type} message={passStatus.msg} />}
           <div className="flex justify-end"><SaveButton onClick={handleSavePassword} loading={passLoading} /></div>
