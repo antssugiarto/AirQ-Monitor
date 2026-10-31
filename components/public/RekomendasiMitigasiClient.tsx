@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
 import { getStatusColorHex } from '@/lib/utils/colors'
+import { getDeviceOperationalStatus } from '@/lib/utils/deviceStatus'
 import { ACTIVITY_RECOMMENDATIONS, profiles, Profile, AdaptiveProtocolItem, getPermenLhkFallbackNarrative, getAdaptiveProtocols } from '@/lib/constants/recommendations'
 import { useIsClient } from '@/lib/utils'
 import AnimateInView from './AnimateInView'
@@ -244,22 +245,43 @@ export default function RekomendasiMitigasiClient({
     return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
   }, [hasSensors, sensorReadings?.pm25, sensorReadings?.co])
 
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick(t => t + 1), 5000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const deviceOperationalStatus = useMemo(() => {
+    return getDeviceOperationalStatus(activeDevice)
+  }, [activeDevice, tick])
+
+  const isAbnormal = deviceOperationalStatus !== 'Aktif'
+
   const activeFuzzyScore = ispuMode === 'realtime' && realtimeFuzzy != null
     ? realtimeFuzzy.score
     : (activeData?.fuzzy_score ?? 0)
 
-  const status: AirQualityStatus = ispuMode === 'realtime' && realtimeFuzzy != null
+  const normalStatus: AirQualityStatus = ispuMode === 'realtime' && realtimeFuzzy != null
     ? (realtimeFuzzy.status as AirQualityStatus)
     : (activeData?.status || 'Mengumpulkan data')
 
-  const defaultNarrative = getPermenLhkFallbackNarrative(status)
+  const status = isAbnormal
+    ? (deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Perangkat Bermasalah')
+    : normalStatus
+
+  const defaultNarrative = isAbnormal
+    ? (deviceOperationalStatus === 'Nonaktif'
+        ? 'Perangkat pemantau saat ini sedang nonaktif atau tidak mengirimkan data ke sistem.'
+        : 'Sensor pemantau saat ini sedang bermasalah atau tidak merespons dengan normal.')
+    : getPermenLhkFallbackNarrative(normalStatus)
+
   const cacheKey = ispuMode === 'realtime'
-    ? `rt_${activeDeviceId}_${status}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
+    ? `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
     : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`
 
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
-  const activeAiData = activeDeviceId
+  const activeAiData = activeDeviceId && !isAbnormal
     ? (ispuMode === 'regulatory'
         ? ((activeDeviceId ? initialAiData?.[activeDeviceId] : null) || (activeData?.id ? initialAiData?.[activeData.id] : null) || aiDataCache[cacheKey] || null)
         : (aiDataCache[cacheKey] || null))
@@ -270,10 +292,12 @@ export default function RekomendasiMitigasiClient({
     ? ((activeDeviceId ? !!initialAiData?.[activeDeviceId] : false) || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
     : !!aiDataCache[cacheKey]
 
-  // Cek apakah mode saat ini layak fetch AI (regulasi hanya boleh fetch jika punya result 1 jam & bukan Mengumpulkan data)
-  const canFetchAi = ispuMode === 'realtime'
-    ? (!!activeDeviceId && status !== 'Mengumpulkan data')
-    : (!!activeData?.id && activeData.status !== 'Mengumpulkan data')
+  // Cek apakah mode saat ini layak fetch AI
+  const canFetchAi = !isAbnormal && (
+    ispuMode === 'realtime'
+      ? (!!activeDeviceId && normalStatus !== 'Mengumpulkan data')
+      : (!!activeData?.id && activeData.status !== 'Mengumpulkan data')
+  )
 
   // State untuk melacak kunci yang sedang di-fetch (baik yang masih berjalan maupun yang baru)
   const [fetchingKeys, setFetchingKeys] = useState<Record<string, boolean>>({})
@@ -345,9 +369,9 @@ export default function RekomendasiMitigasiClient({
     : []
 
   // State transisi halus untuk Nilai & Status ISPU
-  const currentScoreStr = status === 'Mengumpulkan data' ? '--' : activeFuzzyScore?.toFixed(0) || '--'
+  const currentScoreStr = isAbnormal ? '—' : (status === 'Mengumpulkan data' ? '--' : activeFuzzyScore?.toFixed(0) || '--')
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
-  const [displayedStatus, setDisplayedStatus] = useState<AirQualityStatus>(status)
+  const [displayedStatus, setDisplayedStatus] = useState<string>(status)
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
 
@@ -368,8 +392,8 @@ export default function RekomendasiMitigasiClient({
   const statusColorHex = getStatusColorHex(displayedStatus)
 
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
-  const pm25Formatted = activeData?.sensor_readings?.pm25 != null ? activeData.sensor_readings.pm25.toFixed(1) : '—'
-  const coFormatted   = activeData?.sensor_readings?.co != null   ? activeData.sensor_readings.co.toFixed(1)   : '—'
+  const pm25Formatted = isAbnormal ? '—' : (activeData?.sensor_readings?.pm25 != null ? activeData.sensor_readings.pm25.toFixed(1) : '—')
+  const coFormatted   = isAbnormal ? '—' : (activeData?.sensor_readings?.co != null   ? activeData.sensor_readings.co.toFixed(1)   : '—')
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
   const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
@@ -440,8 +464,8 @@ export default function RekomendasiMitigasiClient({
     }
     return getAdaptiveProtocols(status, profile)
   }, [activeAiData?.protocols, status, profile])
-  // Tampilan ketika data sensor kosong
-  if (devices.length === 0 || latestResults.length === 0) {
+  // Tampilan ketika perangkat belum didaftarkan sama sekali
+  if (devices.length === 0) {
     return (
       <div className="w-full min-h-screen bg-[#F7F5F2] font-sans text-[#2A2A2A] flex flex-col">
         {/* Top Area (Header) */}
@@ -629,7 +653,7 @@ export default function RekomendasiMitigasiClient({
           </div>
 
           {/* Informasi kondisi udara */}
-          {activeData && activeLocation && (
+          {(activeData || activeDevice) && activeLocation && (
             <div
               className={`py-6 md:py-8 ${!isExpanding ? 'animate-fade-up' : ''}`}
               style={{
@@ -867,7 +891,13 @@ export default function RekomendasiMitigasiClient({
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}
               >
-                {status !== 'Mengumpulkan data' && currentRecs.length > 0 ? (
+                {isAbnormal ? (
+                  <p className="font-mono text-[13px] text-[#8C8C8C] py-4">
+                    {deviceOperationalStatus === 'Nonaktif'
+                      ? 'Rekomendasi mitigasi tidak tersedia karena perangkat sensor sedang nonaktif.'
+                      : 'Rekomendasi mitigasi tidak tersedia karena sensor pemantau sedang bermasalah.'}
+                  </p>
+                ) : status !== 'Mengumpulkan data' && currentRecs.length > 0 ? (
                   currentRecs.map((rec: string, idx: number) => (
                     <div
                       key={`${activeDeviceId}-${profile}-${idx}`}
@@ -902,7 +932,11 @@ export default function RekomendasiMitigasiClient({
               Protokol Perlindungan
             </p>
             <p className="text-[15px] md:text-[17px] font-normal text-[#595959] leading-normal">
-              {status === 'Mengumpulkan data'
+              {isAbnormal
+                ? (deviceOperationalStatus === 'Nonaktif'
+                    ? 'Protokol perlindungan tidak aktif sementara perangkat sedang nonaktif.'
+                    : 'Protokol perlindungan tidak aktif sementara sensor sedang bermasalah.')
+                : status === 'Mengumpulkan data'
                 ? 'Langkah preventif umum selama periode inisialisasi sensor.'
                 : `Panduan proteksi dan respon fisik profil ${currentProfileLabel} pada kondisi ${status}.`}
             </p>
@@ -923,7 +957,15 @@ export default function RekomendasiMitigasiClient({
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}
               >
-                {adaptiveProtocols.map((protocol, i) => (
+                {isAbnormal ? (
+                  <div className="col-span-full py-4">
+                    <p className="font-mono text-[13px] text-[#8C8C8C]">
+                      {deviceOperationalStatus === 'Nonaktif'
+                        ? 'Protokol perlindungan spesifik akan ditampilkan kembali setelah perangkat terhubung dan aktif.'
+                        : 'Protokol perlindungan spesifik akan ditampilkan kembali setelah sensor kembali normal.'}
+                    </p>
+                  </div>
+                ) : adaptiveProtocols.map((protocol, i) => (
                   <div
                     key={`${activeDeviceId}-${profile}-${i}`}
                     className={`flex items-start gap-5 md:gap-8 py-4 border-t border-[#E5E2DC] first:border-t-0 md:[&:nth-child(2)]:border-t-0 group ${!isExpanding ? 'animate-fade-up' : ''}`}

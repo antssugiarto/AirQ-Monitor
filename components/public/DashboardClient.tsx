@@ -92,7 +92,7 @@ export default function DashboardClient({
 
   useEffect(() => {
     if (liveDevices.length === 0) {
-      supabase.from('devices').select('*').eq('is_active', true).order('name').then(({ data }) => {
+      supabase.from('devices').select('*').order('name').then(({ data }) => {
         if (data && data.length > 0) setInternalDevices(data)
       })
     }
@@ -237,6 +237,18 @@ export default function DashboardClient({
           .single()
         applySensorUpdate(newResult.device_id, reading as SensorReading, newResult)
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, payload => {
+        if (payload.eventType === 'UPDATE') {
+          const updated = payload.new as Device
+          setInternalDevices(prev => prev.map(d => d.id === updated.id ? { ...d, ...updated } : d))
+        } else if (payload.eventType === 'INSERT') {
+          const newDev = payload.new as Device
+          setInternalDevices(prev => prev.some(d => d.id === newDev.id) ? prev : [...prev, newDev])
+        } else if (payload.eventType === 'DELETE') {
+          const oldId = (payload.old as { id: string }).id
+          setInternalDevices(prev => prev.filter(d => d.id !== oldId))
+        }
+      })
       .subscribe()
 
     return () => {
@@ -279,8 +291,8 @@ export default function DashboardClient({
   } : (liveLocations[0] ?? null)
   const mainLocation = (mainDevice?.location_id ? liveLocations.find(l => l.id === mainDevice.location_id) : null) ?? fallbackLocation
 
-  // Tampilan ketika data sensor belum tersedia
-  if (liveDevices.length === 0 || liveResults.length === 0) {
+  // Tampilan ketika perangkat belum didaftarkan sama sekali
+  if (liveDevices.length === 0) {
     return (
       <div className="w-full bg-[#F7F5F2] min-h-screen flex flex-col relative overflow-hidden font-sans">
         {/* Background Overlay */}

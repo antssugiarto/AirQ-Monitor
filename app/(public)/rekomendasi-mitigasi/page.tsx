@@ -35,7 +35,7 @@ export default async function RekomendasiPage() {
     { data: recentResults },
   ] = await Promise.all([
     supabase.from('locations').select('*').order('name'),
-    supabase.from('devices').select('*').eq('is_active', true).order('name'),
+    supabase.from('devices').select('*').order('name'),
     supabase
       .from('air_quality_results')
       .select('*, sensor_readings(*)')

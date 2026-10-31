@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
 import { getStatusColorHex } from '@/lib/utils/colors'
+import { getDeviceOperationalStatus } from '@/lib/utils/deviceStatus'
 import { ACTIVITY_RECOMMENDATIONS, profiles, Profile } from '@/lib/constants/recommendations'
 import { useIsClient } from '@/lib/utils'
 import SmoothHeight from './SmoothHeight'
@@ -239,9 +240,23 @@ export default function WeatherHero({
     ? !!regulatoryAiRecs || !!aiDataCache[conditionKey]
     : !!aiDataCache[conditionKey]
 
-  const canFetchAi = ispuMode === 'realtime'
-    ? (!!effectiveData?.device_id && activeStatus !== 'Mengumpulkan data')
-    : (!!effectiveData?.id && effectiveData.status !== 'Mengumpulkan data')
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setTick(t => t + 1), 5000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const deviceOperationalStatus = useMemo(() => {
+    return getDeviceOperationalStatus(device)
+  }, [device, tick])
+
+  const isAbnormal = deviceOperationalStatus !== 'Aktif'
+
+  const canFetchAi = !isAbnormal && (
+    ispuMode === 'realtime'
+      ? (!!effectiveData?.device_id && activeStatus !== 'Mengumpulkan data')
+      : (!!effectiveData?.id && effectiveData.status !== 'Mengumpulkan data')
+  )
 
   const [fetchingKeys, setFetchingKeys] = useState<Record<string, boolean>>({})
 
@@ -351,31 +366,47 @@ export default function WeatherHero({
     ? activeAiRecs[profile]
     : []
 
+  const currentStatusText = isAbnormal
+    ? (deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Perangkat Bermasalah')
+    : activeStatus
+
+  const statusExplanation = isAbnormal
+    ? (deviceOperationalStatus === 'Nonaktif'
+        ? 'Perangkat pemantau saat ini sedang nonaktif atau tidak mengirimkan data.'
+        : 'Sensor pemantau saat ini sedang bermasalah atau tidak merespons dengan normal.')
+    : null
+
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
   const formattedTime = formatWibTime(timestamp)
-  const pm25Formatted = sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--'
-  const coFormatted   = sensorReadings?.co != null   ? Number(sensorReadings.co).toFixed(1)   : '--'
+  const pm25Formatted = isAbnormal
+    ? '—'
+    : (sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--')
+  const coFormatted = isAbnormal
+    ? '—'
+    : (sensorReadings?.co != null ? Number(sensorReadings.co).toFixed(1) : '--')
 
   // State transisi halus untuk Nilai & Status ISPU
-  const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
+  const currentScoreStr = isAbnormal
+    ? '—'
+    : (activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0))
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
-  const [displayedStatus, setDisplayedStatus] = useState<AirQualityStatus>(activeStatus)
+  const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
-    if (displayedScore === currentScoreStr && displayedStatus === activeStatus) return
+    if (displayedScore === currentScoreStr && displayedStatus === currentStatusText) return
 
     setIsTransitioningIspu(true)
     if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
     ispuTimerRef.current = setTimeout(() => {
       setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(activeStatus)
+      setDisplayedStatus(currentStatusText)
       requestAnimationFrame(() => {
         setIsTransitioningIspu(false)
       })
     }, 180)
-  }, [currentScoreStr, activeStatus, displayedScore, displayedStatus])
+  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
@@ -473,11 +504,11 @@ export default function WeatherHero({
                       <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                         ISPU
                       </span>
-                      {formattedTime && activeStatus !== 'Mengumpulkan data' && (
+                      {formattedTime && (
                         <>
                           <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
                           <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase">
-                            DIPERBARUI {formattedTime}
+                            {deviceOperationalStatus === 'Nonaktif' ? `TERAKHIR AKTIF ${formattedTime}` : `DIPERBARUI ${formattedTime}`}
                           </span>
                         </>
                       )}
@@ -499,6 +530,11 @@ export default function WeatherHero({
                     >
                       {displayedStatus}
                     </p>
+                    {statusExplanation && (
+                      <p className="text-[12px] text-[#595959] mt-1 font-normal leading-snug">
+                        {statusExplanation}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -542,11 +578,11 @@ export default function WeatherHero({
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                       ISPU
                     </span>
-                    {formattedTime && activeStatus !== 'Mengumpulkan data' && (
+                    {formattedTime && (
                       <>
                         <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
                         <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] text-[#8C8C8C] font-normal uppercase">
-                          DIPERBARUI {formattedTime}
+                          {deviceOperationalStatus === 'Nonaktif' ? `TERAKHIR AKTIF ${formattedTime}` : `DIPERBARUI ${formattedTime}`}
                         </span>
                       </>
                     )}
@@ -570,6 +606,11 @@ export default function WeatherHero({
                   >
                     {displayedStatus}
                   </p>
+                  {statusExplanation && (
+                    <p className="text-[13px] md:text-[14px] text-[#595959] mt-1.5 font-normal leading-relaxed">
+                      {statusExplanation}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -664,7 +705,13 @@ export default function WeatherHero({
                         isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                       }`}
                     >
-                      {activeStatus !== 'Mengumpulkan data' && recs.length > 0 ? (
+                      {isAbnormal ? (
+                        <p className="text-[13px] md:text-[14px] text-[#8C8C8C] font-normal leading-relaxed">
+                          {deviceOperationalStatus === 'Nonaktif'
+                            ? 'Rekomendasi mitigasi tidak tersedia karena perangkat sensor sedang nonaktif.'
+                            : 'Rekomendasi mitigasi tidak tersedia karena sensor pemantau sedang bermasalah.'}
+                        </p>
+                      ) : activeStatus !== 'Mengumpulkan data' && recs.length > 0 ? (
                         recs.map((rec: string, idx: number) => (
                           <div
                             key={`${effectiveData?.device_id || device?.id || ''}-${profile}-${idx}`}

@@ -79,7 +79,7 @@ export default function PublicAppSlider({
   // Inisialisasi daftar perangkat & lokasi jika prop awal kosong
   useEffect(() => {
     if (liveDevices.length === 0) {
-      supabase.from('devices').select('*').eq('is_active', true).order('name').then(({ data }) => {
+      supabase.from('devices').select('*').order('name').then(({ data }) => {
         if (data && data.length > 0) setLiveDevices(data as Device[])
       })
     }
@@ -184,7 +184,7 @@ export default function PublicAppSlider({
 
     setLiveDevices(prev => {
       if (!prev.some(d => d.id === deviceId)) {
-        supabase.from('devices').select('*').eq('is_active', true).order('name').then(({ data }) => {
+        supabase.from('devices').select('*').order('name').then(({ data }) => {
           if (data && data.length > 0) setLiveDevices(data as Device[])
         })
       }
@@ -241,6 +241,18 @@ export default function PublicAppSlider({
           .eq('id', newResult.reading_id)
           .single()
         applySensorUpdate(newResult.device_id, reading as SensorReading, newResult)
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, (payload) => {
+        if (payload.eventType === 'UPDATE') {
+          const updated = payload.new as Device
+          setLiveDevices(prev => prev.map(d => d.id === updated.id ? { ...d, ...updated } : d))
+        } else if (payload.eventType === 'INSERT') {
+          const newDev = payload.new as Device
+          setLiveDevices(prev => prev.some(d => d.id === newDev.id) ? prev : [...prev, newDev])
+        } else if (payload.eventType === 'DELETE') {
+          const oldId = (payload.old as { id: string }).id
+          setLiveDevices(prev => prev.filter(d => d.id !== oldId))
+        }
       })
       .subscribe()
 
