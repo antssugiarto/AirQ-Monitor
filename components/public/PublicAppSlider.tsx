@@ -126,7 +126,8 @@ export default function PublicAppSlider({
   const applySensorUpdate = useCallback((
     deviceId: string,
     reading?: SensorReading | null,
-    result?: Partial<AirQualityResultWithReading> | null
+    result?: Partial<AirQualityResultWithReading> | null,
+    payloadStatus?: string
   ) => {
     if (!deviceId) return
 
@@ -182,13 +183,26 @@ export default function PublicAppSlider({
       return currentHasData ? curr : deviceId
     })
 
+    const readingTime = reading?.created_at || new Date().toISOString()
     setLiveDevices(prev => {
       if (!prev.some(d => d.id === deviceId)) {
         supabase.from('devices').select('*').order('name').then(({ data }) => {
           if (data && data.length > 0) setLiveDevices(data as Device[])
         })
+        return prev
       }
-      return prev
+      return prev.map(d => {
+        if (d.id === deviceId) {
+          return {
+            ...d,
+            is_active: payloadStatus === 'Nonaktif' ? false : true,
+            last_seen_at: readingTime,
+            sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
+            sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
+          }
+        }
+        return d
+      })
     })
 
     setLiveLocations(prev => {
@@ -226,7 +240,7 @@ export default function PublicAppSlider({
       .channel('dashboard:realtime')
       .on('broadcast', { event: 'sensor_update' }, ({ payload }: { payload: RealtimeSensorPayload }) => {
         if (!payload?.deviceId) return
-        applySensorUpdate(payload.deviceId, payload.reading, payload.result)
+        applySensorUpdate(payload.deviceId, payload.reading, payload.result, payload.status)
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sensor_readings' }, (payload) => {
         const newReading = payload.new as SensorReading

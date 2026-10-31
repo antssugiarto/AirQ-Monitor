@@ -153,7 +153,8 @@ export default function DashboardClient({
   const applySensorUpdate = (
     deviceId: string,
     reading?: SensorReading | null,
-    result?: Partial<AirQualityResultWithReading> | null
+    result?: Partial<AirQualityResultWithReading> | null,
+    payloadStatus?: string
   ) => {
     if (propsOnSensorUpdate) {
       propsOnSensorUpdate(deviceId, reading, result)
@@ -167,6 +168,20 @@ export default function DashboardClient({
         return [reading, ...prev].slice(0, 120)
       })
     }
+
+    const readingTime = reading?.created_at || new Date().toISOString()
+    setInternalDevices(prev => prev.map(d => {
+      if (d.id === deviceId) {
+        return {
+          ...d,
+          is_active: payloadStatus === 'Nonaktif' ? false : true,
+          last_seen_at: readingTime,
+          sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
+          sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
+        }
+      }
+      return d
+    }))
 
     setInternalResults(prev => {
       const existingIdx = prev.findIndex(item => item.device_id === deviceId)
@@ -221,7 +236,7 @@ export default function DashboardClient({
       .channel('dashboard:realtime:internal')
       .on('broadcast', { event: 'sensor_update' }, ({ payload }) => {
         if (!payload?.deviceId) return
-        applySensorUpdate(payload.deviceId, payload.reading, payload.result)
+        applySensorUpdate(payload.deviceId, payload.reading, payload.result, payload.status)
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sensor_readings' }, payload => {
         const newReading = payload.new as SensorReading

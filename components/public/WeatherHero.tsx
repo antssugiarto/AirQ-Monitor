@@ -219,20 +219,31 @@ export default function WeatherHero({
     return () => clearInterval(timer)
   }, [])
 
+  const sensorReadings = effectiveData?.sensor_readings
+  const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
+  const dataTimestamp = effectiveData?.created_at || sensorReadings?.created_at
+
   const deviceOperationalStatus = useMemo(() => {
-    return getDeviceOperationalStatus(device)
-  }, [device, tick])
+    return getDeviceOperationalStatus(device, sensorReadings?.created_at || dataTimestamp)
+  }, [device, sensorReadings?.created_at, dataTimestamp, tick])
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
-  const sensorReadings = effectiveData?.sensor_readings
-  const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
+  // Sensor dianggap bermasalah jika statusnya Bermasalah atau angka pembacaan melampaui batas wajar
+  const isSensorProblematic = deviceOperationalStatus === 'Bermasalah' ||
+    device?.sensor_pm25_status === 'Bermasalah' ||
+    device?.sensor_co_status === 'Bermasalah' ||
+    (hasSensors && (
+      Number(sensorReadings.pm25) <= 0 || Number(sensorReadings.pm25) > 2000 ||
+      Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
+    ))
 
-  // Ketika sensor bermasalah atau perangkat nonaktif, hentikan kalkulasi baru dan pakai nilai terakhir saat normal
+  // Ketika sensor bermasalah, hentikan kalkulasi baru dan pakai nilai terakhir saat normal.
+  // Selama sensor normal, evaluasi waktu nyata berjalan lancar.
   const realtimeFuzzy = useMemo(() => {
-    if (!hasSensors || isAbnormal) return null
+    if (!hasSensors || isSensorProblematic) return null
     return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
-  }, [hasSensors, isAbnormal, sensorReadings?.pm25, sensorReadings?.co])
+  }, [hasSensors, isSensorProblematic, sensorReadings?.pm25, sensorReadings?.co])
 
   const activeFuzzyScore = ispuMode === 'realtime' && realtimeFuzzy != null
     ? realtimeFuzzy.score
