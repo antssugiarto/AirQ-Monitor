@@ -241,11 +241,12 @@ async function sendAdminTelegram(p: AdminNotifParams): Promise<boolean> {
 
 /**
  * Kirim notifikasi admin via email + Telegram dan catat ke notification_logs.
- * Log in-app dibuat INSTAN (< 20ms) sehingga Realtime di admin langsung muncul tanpa delay SMTP/jaringan.
+ * Log in-app segera disimpan agar Realtime pop-up di admin langsung muncul,
+ * serta pengiriman email dan Telegram ditunggu hingga tuntas agar tidak terhenti oleh lifecycle serverless.
  */
 export async function sendAdminNotification(p: AdminNotifParams): Promise<void> {
-  // Simpan log notifikasi in-app
-  const logPromise = insertNotificationLog({
+  // 1. Simpan log notifikasi in-app terlebih dahulu (memicu pop-up Realtime di panel admin)
+  await insertNotificationLog({
     device_id:        p.deviceId,
     channel:          'email',
     status_triggered: p.status,
@@ -255,42 +256,39 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
     console.error('[notification] Gagal insert log in-app:', err)
   })
 
-  // Pengiriman email dan telegram dilakukan di background
-  ;(async () => {
-    try {
-      const tasks: Promise<unknown>[] = []
+  // 2. Kirim email dan Telegram secara paralel dan tunggu hingga tuntas
+  try {
+    const tasks: Promise<unknown>[] = []
 
-      if (p.recipientEmail) {
-        tasks.push(
-          sendAdminEmail(p).catch(err => {
-            console.error('[notification] Gagal kirim email:', err)
-            return false
-          })
-        )
-      }
-
-      if (p.telegramChatId) {
-        tasks.push(
-          sendAdminTelegram(p).then(async (telegramSuccess) => {
-            await insertNotificationLog({
-              device_id:        p.deviceId,
-              channel:          'telegram',
-              status_triggered: p.status,
-              message:          p.message,
-              is_success:       telegramSuccess,
-            }).catch(err => console.error('[notification] Gagal log telegram:', err))
-          }).catch(err => {
-            console.error('[notification] Gagal kirim Telegram:', err)
-          })
-        )
-      }
-
-      await Promise.allSettled(tasks)
-    } catch (err) {
-      console.error('[notification] Background delivery error:', err)
+    if (p.recipientEmail) {
+      tasks.push(
+        sendAdminEmail(p).catch(err => {
+          console.error('[notification] Gagal kirim email:', err)
+          return false
+        })
+      )
     }
-  })()
 
-  // Pastikan log DB tersimpan sebelum fungsi kembali
-  await logPromise
+    if (p.telegramChatId) {
+      tasks.push(
+        sendAdminTelegram(p).then(async (telegramSuccess) => {
+          await insertNotificationLog({
+            device_id:        p.deviceId,
+            channel:          'telegram',
+            status_triggered: p.status,
+            message:          p.message,
+            is_success:       telegramSuccess,
+          }).catch(err => console.error('[notification] Gagal log telegram:', err))
+        }).catch(err => {
+          console.error('[notification] Gagal kirim Telegram:', err)
+        })
+      )
+    }
+
+    if (tasks.length > 0) {
+      await Promise.allSettled(tasks)
+    }
+  } catch (err) {
+    console.error('[notification] Delivery error:', err)
+  }
 }

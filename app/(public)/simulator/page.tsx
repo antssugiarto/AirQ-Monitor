@@ -92,6 +92,12 @@ export default function SimulatorPage() {
 
   useEffect(() => {
     fetchSubscribersCount()
+    const checkOffline = () => {
+      fetch('/api/check-devices').catch(() => {})
+    }
+    checkOffline()
+    const timer = setInterval(checkOffline, 5000)
+    return () => clearInterval(timer)
   }, [fetchSubscribersCount])
 
   const addLog = (message: string, isError = false) => {

@@ -16,13 +16,11 @@ export async function POST(req: NextRequest) {
 
     // Penanganan simulasi perangkat Nonaktif (Off)
     if (device_status === 'Nonaktif' || device_status === 'Non Aktif' || device_active === false) {
-      const offlineResult = await setDeviceOffline(device_id)
+      const offlineResult = await setDeviceOffline(device_id, true)
       return NextResponse.json(
         {
           success: true,
-          message: offlineResult.statusChanged
-            ? 'Perangkat berhasil diset ke Nonaktif. Notifikasi terkirim ke Admin.'
-            : 'Perangkat sudah dalam kondisi Nonaktif (tidak ada perubahan status).',
+          message: 'Perangkat berhasil diset ke Nonaktif. Notifikasi terkirim ke Admin.',
           data: offlineResult,
         },
         { status: 200 }

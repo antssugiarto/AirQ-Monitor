@@ -167,7 +167,7 @@ async function getTwentyFourHourAverageReadings(
 
 // Handler utama alur data sensor dan status perangkat
 
-export async function setDeviceOffline(deviceId: string) {
+export async function setDeviceOffline(deviceId: string, forceNotify = false) {
   const device = await getDeviceById(deviceId)
   if (!device) throw new Error('Device not found')
 
@@ -180,7 +180,9 @@ export async function setDeviceOffline(deviceId: string) {
     sensor_co_status: null,
   }).eq('id', deviceId)
 
-  if (!wasAlreadyOffline) {
+  const shouldNotify = forceNotify || !wasAlreadyOffline
+
+  if (shouldNotify) {
     const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
     await sendAdminNotification({
       deviceId: device.id,
@@ -190,9 +192,20 @@ export async function setDeviceOffline(deviceId: string) {
       recipientEmail: email,
       telegramChatId,
     })
+
+    // Broadcast status Nonaktif ke semua client yang sedang membuka aplikasi
+    await broadcastSensorUpdate({
+      deviceId: device.id,
+      reading: null,
+      result: null,
+      realtimeResult: null,
+      isHourlyRecalculated: false,
+      status: 'Nonaktif',
+      twentyFourHourAverage: null,
+    }).catch(err => console.error('[realtime] Broadcast offline error:', err))
   }
 
-  return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: !wasAlreadyOffline }
+  return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: shouldNotify }
 }
 
 export async function processSensorData(params: SensorInput) {
@@ -225,6 +238,83 @@ export async function processSensorData(params: SensorInput) {
     'Aktif'
 
   const statusChanged = prevStatus !== status
+
+  // JIKA SENSOR BERMASALAH: Langsung hentikan perhitungan dan pakai data terakhir saat normal
+  if (status === 'Bermasalah') {
+    // Perbarui status kesehatan sensor dan last_seen_at perangkat
+    await updateDeviceLastSeen(device.id)
+    await updateDeviceSensorStatus(device.id, pm25Status, coStatus)
+
+    // Kirim notifikasi seketika bila ada perubahan status
+    if (statusChanged) {
+      getAdminContact().then(({ email, telegramChatId }) => {
+        sendAdminNotification({
+          deviceId:       device.id,
+          deviceName:     device.name,
+          status:         'Bermasalah',
+          message,
+          recipientEmail: email,
+          telegramChatId,
+        })
+      }).catch(err => console.error('[sensor] Gagal kirim notif status Bermasalah:', err))
+    }
+
+    // Ambil data kualitas udara dan pembacaan terakhir saat normal
+    const supabase = createAdminClient()
+    const { data: lastNormalResult } = await supabase
+      .from('air_quality_results')
+      .select('*, sensor_readings(*)')
+      .eq('device_id', device.id)
+      .neq('status', 'Mengumpulkan data')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    let lastNormalReading: SensorReading | null = (lastNormalResult?.sensor_readings as SensorReading) ?? null
+    if (!lastNormalReading) {
+      const { data: readingRow } = await supabase
+        .from('sensor_readings')
+        .select('*')
+        .eq('device_id', device.id)
+        .gt('pm25', SENSOR_DEAD_THRESHOLD)
+        .lte('pm25', SENSOR_PM25_MAX_THRESHOLD)
+        .gt('co', SENSOR_DEAD_THRESHOLD)
+        .lte('co', SENSOR_CO_MAX_THRESHOLD)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      lastNormalReading = readingRow ?? null
+    }
+
+    const realtimeResult = {
+      fuzzy_score:        lastNormalResult?.fuzzy_score ?? 0,
+      status:             (lastNormalResult?.status as AirQualityStatus) ?? 'Sedang',
+      dominant_pollutant: lastNormalResult?.dominant_pollutant ?? 'PM2.5',
+    }
+
+    // Broadcast pembaruan ke klien dengan data normal terakhir + status Bermasalah
+    broadcastSensorUpdate({
+      deviceId: device.id,
+      reading: lastNormalReading,
+      result: lastNormalResult,
+      realtimeResult,
+      isHourlyRecalculated: false,
+      status: 'Bermasalah',
+      twentyFourHourAverage: null,
+    }).catch(err => console.error('[sensor] Broadcast Bermasalah error:', err))
+
+    return {
+      reading: lastNormalReading,
+      result: lastNormalResult,
+      realtimeResult,
+      fuzzyDetails: null,
+      ispuOfficial: null,
+      twentyFourHourAverage: null,
+      status: 'Bermasalah' as DeviceStatus,
+      statusChanged,
+      isHourlyRecalculated: false,
+    }
+  }
 
   // 4. Simpan pembacaan sensor mentah (dicatat setiap 5 detik)
   // Pengamanan batas atas & sanitasi: Nilai anomali di luar batas wajar disanitasi agar tidak merusak grafik

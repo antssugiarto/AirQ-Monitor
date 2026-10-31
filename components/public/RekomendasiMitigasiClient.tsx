@@ -238,16 +238,16 @@ export default function RekomendasiMitigasiClient({
   const activeLocation = (activeDevice?.location_id ? locations.find(l => l.id === activeDevice.location_id) : null) ?? fallbackLocation
   const activeData     = activeDeviceId ? latestDataMap.get(activeDeviceId) : null
 
-  const sensorReadings = activeData?.sensor_readings
-  const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
-  const realtimeFuzzy = useMemo(() => {
-    if (!hasSensors) return null
-    return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
-  }, [hasSensors, sensorReadings?.pm25, sensorReadings?.co])
-
   const [tick, setTick] = useState(0)
   useEffect(() => {
-    const timer = setInterval(() => setTick(t => t + 1), 5000)
+    const checkOffline = () => {
+      fetch('/api/check-devices').catch(() => {})
+    }
+    checkOffline()
+    const timer = setInterval(() => {
+      setTick(t => t + 1)
+      checkOffline()
+    }, 5000)
     return () => clearInterval(timer)
   }, [])
 
@@ -256,6 +256,15 @@ export default function RekomendasiMitigasiClient({
   }, [activeDevice, tick])
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
+
+  const sensorReadings = activeData?.sensor_readings
+  const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
+
+  // Ketika sensor bermasalah atau perangkat nonaktif, hentikan perhitungan baru dan pakai nilai terakhir saat normal
+  const realtimeFuzzy = useMemo(() => {
+    if (!hasSensors || isAbnormal) return null
+    return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
+  }, [hasSensors, isAbnormal, sensorReadings?.pm25, sensorReadings?.co])
 
   const activeFuzzyScore = ispuMode === 'realtime' && realtimeFuzzy != null
     ? realtimeFuzzy.score

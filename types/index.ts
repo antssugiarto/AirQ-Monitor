@@ -109,7 +109,7 @@ export interface TwentyFourHourAverage {
 // Payload event broadcast WebSocket 'dashboard:realtime'
 export interface RealtimeSensorPayload {
   deviceId: string
-  reading: SensorReading
+  reading?: SensorReading | null
   result: (AirQualityResult & { sensor_readings?: SensorReading | null }) | null
   realtimeResult?: {
     fuzzy_score: number
