@@ -721,9 +721,20 @@ export default function RekomendasiMitigasiClient({
 
                 {/* ISPU */}
                 <div className="flex flex-col">
-                  <p className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase mb-1">
-                    ISPU
-                  </p>
+                  <div className="flex items-center gap-1.5 whitespace-nowrap mb-1 flex-wrap">
+                    <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
+                      ISPU
+                    </span>
+                    {isAbnormal && (
+                      <>
+                        <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
+                        <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] uppercase tracking-wider flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        </span>
+                      </>
+                    )}
+                  </div>
                   <div className={`flex flex-col items-start transition-all duration-200 ease-out ${
                     isTransitioningData || isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
@@ -733,21 +744,12 @@ export default function RekomendasiMitigasiClient({
                     >
                       {displayedScore}
                     </span>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span
-                        className="font-sans font-medium text-[14px] md:text-[15px] tracking-tight transition-colors duration-500"
-                        style={{ color: statusColorHex }}
-                      >
-                        {displayedStatus}
-                      </span>
-                      {isAbnormal && (
-                        <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] uppercase tracking-wider flex items-center gap-1.5">
-                          <span className="text-[#8C8C8C] select-none">·</span>
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className="font-sans font-medium text-[14px] md:text-[15px] tracking-tight mt-1 transition-colors duration-500"
+                      style={{ color: statusColorHex }}
+                    >
+                      {displayedStatus}
+                    </span>
                   </div>
                 </div>
 

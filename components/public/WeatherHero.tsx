@@ -485,10 +485,19 @@ export default function WeatherHero({
                 {/* ISPU */}
                 <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
                   <div className="flex flex-col gap-2 sm:gap-3">
-                    <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 whitespace-nowrap flex-wrap">
                       <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                         ISPU
                       </span>
+                      {isAbnormal && (
+                        <>
+                          <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
+                          <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                            <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                          </span>
+                        </>
+                      )}
                       {formattedTime && (
                         <>
                           <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
@@ -509,21 +518,12 @@ export default function WeatherHero({
                     >
                       {displayedScore}
                     </div>
-                    <div className="flex items-center gap-2 mt-2 flex-wrap">
-                      <p
-                        className="font-sans font-medium text-[16px] tracking-tight transition-colors duration-300"
-                        style={{ color: statusColorHex }}
-                      >
-                        {displayedStatus}
-                      </p>
-                      {isAbnormal && (
-                        <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
-                          <span className="text-[#8C8C8C] select-none">·</span>
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
-                        </span>
-                      )}
-                    </div>
+                    <p
+                      className="font-sans font-medium text-[16px] tracking-tight mt-2 transition-colors duration-300"
+                      style={{ color: statusColorHex }}
+                    >
+                      {displayedStatus}
+                    </p>
                   </div>
                 </div>
 
@@ -563,10 +563,19 @@ export default function WeatherHero({
               }`}>
                 {/* Header ISPU + Mode Switcher Tabs */}
                 <div className="flex flex-col gap-2 sm:gap-3">
-                  <div className="flex items-center gap-2 whitespace-nowrap">
+                  <div className="flex items-center gap-2 whitespace-nowrap flex-wrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                       ISPU
                     </span>
+                    {isAbnormal && (
+                      <>
+                        <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
+                        <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        </span>
+                      </>
+                    )}
                     {formattedTime && (
                       <>
                         <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
@@ -589,21 +598,12 @@ export default function WeatherHero({
                   >
                     {displayedScore}
                   </div>
-                  <div className="flex items-center gap-2.5 mt-2 flex-wrap">
-                    <p
-                      className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight transition-colors duration-300"
-                      style={{ color: statusColorHex }}
-                    >
-                      {displayedStatus}
-                    </p>
-                    {isAbnormal && (
-                      <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.08em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
-                        <span className="text-[#8C8C8C] select-none">·</span>
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                        <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
-                      </span>
-                    )}
-                  </div>
+                  <p
+                    className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight mt-2 transition-colors duration-300"
+                    style={{ color: statusColorHex }}
+                  >
+                    {displayedStatus}
+                  </p>
                 </div>
               </div>
             </div>
