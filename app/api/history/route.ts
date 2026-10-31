@@ -55,8 +55,15 @@ export async function GET(request: Request) {
     if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 })
     if (!sensorData || sensorData.length === 0) return NextResponse.json({ data: [] })
 
+    // Sanitasi data: Singkirkan outlier ekstrem di atas batas wajar agar grafik riwayat tidak terdistorsi
+    const cleanSensorData = sensorData.filter(row => {
+      const p = Number(row.pm25) || 0
+      const c = Number(row.co) || 0
+      return p <= 2000 && c <= 200000
+    })
+
     if (timeframe === '5s' || timeframe === '30s') {
-      const withFuzzy = sensorData.map(row => {
+      const withFuzzy = cleanSensorData.map(row => {
         const fuzzy = evaluateAirQuality(Number(row.pm25) || 0, Number(row.co) || 0)
         return { ...row, fuzzy_score: fuzzy.score, status: fuzzy.status, dominant_pollutant: fuzzy.dominantPollutant }
       })
@@ -64,7 +71,7 @@ export async function GET(request: Request) {
     }
 
     const grouped: Record<number, any> = {}
-    for (const row of sensorData) {
+    for (const row of cleanSensorData) {
       const bucket = Math.floor(new Date(row.created_at).getTime() / intervalMs) * intervalMs
       if (!grouped[bucket]) {
         const fuzzy = evaluateAirQuality(Number(row.pm25) || 0, Number(row.co) || 0)
@@ -91,8 +98,16 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!rawData || rawData.length === 0) return NextResponse.json({ data: [] })
 
+  const cleanRawData = rawData.filter(row => {
+    const reading = (row as any).sensor_readings
+    if (!reading) return true
+    const p = Number(reading.pm25) || 0
+    const c = Number(reading.co) || 0
+    return p <= 2000 && c <= 200000
+  })
+
   const grouped: Record<number, { created_at: string }> = {}
-  for (const row of rawData) {
+  for (const row of cleanRawData) {
     const bucket = Math.floor(new Date(row.created_at).getTime() / intervalMs) * intervalMs
     if (!grouped[bucket]) grouped[bucket] = row
   }

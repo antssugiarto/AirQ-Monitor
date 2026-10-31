@@ -17,6 +17,8 @@ import { broadcastSensorUpdate } from '@/services/realtime'
 
 const OFFLINE_THRESHOLD_MS = 15 * 1000
 const SENSOR_DEAD_THRESHOLD = 0
+export const SENSOR_PM25_MAX_THRESHOLD = 2000
+export const SENSOR_CO_MAX_THRESHOLD = 200000
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
 const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
@@ -49,15 +51,19 @@ function computeDeviceStatus(pm25: number, co: number): {
   coStatus:   'Aktif' | 'Bermasalah'
   message: string
 } {
-  const pm25Dead = pm25 <= SENSOR_DEAD_THRESHOLD || isNaN(pm25)
-  const coDead   = co   <= SENSOR_DEAD_THRESHOLD || isNaN(co)
+  const pm25Abnormal = pm25 <= SENSOR_DEAD_THRESHOLD || pm25 > SENSOR_PM25_MAX_THRESHOLD || isNaN(pm25)
+  const coAbnormal   = co   <= SENSOR_DEAD_THRESHOLD || co   > SENSOR_CO_MAX_THRESHOLD   || isNaN(co)
 
-  if (pm25Dead || coDead) {
+  if (pm25Abnormal || coAbnormal) {
+    let msg = 'Sensor perangkat bermasalah atau tidak merespons.'
+    if (pm25 > SENSOR_PM25_MAX_THRESHOLD || co > SENSOR_CO_MAX_THRESHOLD) {
+      msg = 'Pembacaan sensor melampaui batas wajar (anomali) dan ditolak oleh sistem pengamanan.'
+    }
     return {
       status:     'Bermasalah',
-      pm25Status: 'Bermasalah',
-      coStatus:   'Bermasalah',
-      message:    'Sensor perangkat bermasalah atau tidak merespons.',
+      pm25Status: pm25Abnormal ? 'Bermasalah' : 'Aktif',
+      coStatus:   coAbnormal   ? 'Bermasalah' : 'Aktif',
+      message:    msg,
     }
   }
 
@@ -108,7 +114,14 @@ async function getTwentyFourHourAverageReadings(
       .gte('created_at', twentyFourHoursAgo)
       .order('created_at', { ascending: true })
 
-    if (error || !readings || readings.length === 0) {
+    const validReadings = (readings || []).filter(r => {
+      const p = Number(r.pm25)
+      const c = Number(r.co)
+      return !isNaN(p) && p > SENSOR_DEAD_THRESHOLD && p <= SENSOR_PM25_MAX_THRESHOLD &&
+             !isNaN(c) && c > SENSOR_DEAD_THRESHOLD && c <= SENSOR_CO_MAX_THRESHOLD
+    })
+
+    if (error || validReadings.length === 0) {
       return {
         avgPm25: Number(fallbackPm25.toFixed(1)),
         avgCo: Number(fallbackCo.toFixed(1)),
@@ -118,13 +131,13 @@ async function getTwentyFourHourAverageReadings(
       }
     }
 
-    const earliest = new Date(readings[0].created_at).getTime()
-    const latest   = new Date(readings[readings.length - 1].created_at).getTime()
+    const earliest = new Date(validReadings[0].created_at).getTime()
+    const latest   = new Date(validReadings[validReadings.length - 1].created_at).getTime()
     const timeSpanHours = Number(((latest - earliest) / (60 * 60 * 1000)).toFixed(1))
 
-    const sumPm25 = readings.reduce((acc, r) => acc + (Number(r.pm25) || 0), 0)
-    const sumCo   = readings.reduce((acc, r) => acc + (Number(r.co) || 0), 0)
-    const count   = readings.length
+    const sumPm25 = validReadings.reduce((acc, r) => acc + (Number(r.pm25) || 0), 0)
+    const sumCo   = validReadings.reduce((acc, r) => acc + (Number(r.co) || 0), 0)
+    const count   = validReadings.length
 
     const avgPm25 = Number((sumPm25 / count).toFixed(1))
     const avgCo   = Number((sumCo / count).toFixed(1))
@@ -214,10 +227,14 @@ export async function processSensorData(params: SensorInput) {
   const statusChanged = prevStatus !== status
 
   // 4. Simpan pembacaan sensor mentah (dicatat setiap 5 detik)
+  // Pengamanan batas atas & sanitasi: Nilai anomali di luar batas wajar disanitasi agar tidak merusak grafik
+  const safePm25 = (params.pm25 > SENSOR_PM25_MAX_THRESHOLD || isNaN(params.pm25)) ? 0 : Math.max(0, params.pm25)
+  const safeCo   = (params.co   > SENSOR_CO_MAX_THRESHOLD   || isNaN(params.co))   ? 0 : Math.max(0, params.co)
+
   const reading = await insertSensorReading({
     device_id: params.device_id,
-    pm25:      params.pm25,
-    co:        params.co,
+    pm25:      safePm25,
+    co:        safeCo,
   })
 
   // 5. Evaluasi ISPU dan fuzzy logic tepat pada setiap pergantian jam genap (01:00, 02:00, dst.)
@@ -256,7 +273,7 @@ export async function processSensorData(params: SensorInput) {
     isHourlyRecalculated = false
   } else {
     // Memasuki jam genap baru atau paksa hitung ulang: hitung ISPU berdasarkan 24 jam ke belakang
-    avg24h = await getTwentyFourHourAverageReadings(device.id, params.pm25, params.co)
+    avg24h = await getTwentyFourHourAverageReadings(device.id, safePm25, safeCo)
 
     let fuzzyScore = 0
     let airQualityStatus: AirQualityStatus = 'Mengumpulkan data'
