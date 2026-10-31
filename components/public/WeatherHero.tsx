@@ -492,9 +492,8 @@ export default function WeatherHero({
                       {isAbnormal && (
                         <>
                           <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
-                          <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
-                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                            <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                          <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase">
+                            {deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}
                           </span>
                         </>
                       )}
@@ -570,9 +569,8 @@ export default function WeatherHero({
                     {isAbnormal && (
                       <>
                         <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
-                        <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] text-[#8C8C8C] font-normal uppercase">
+                          {deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}
                         </span>
                       </>
                     )}

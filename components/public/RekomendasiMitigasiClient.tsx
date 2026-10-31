@@ -728,9 +728,8 @@ export default function RekomendasiMitigasiClient({
                     {isAbnormal && (
                       <>
                         <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
-                        <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] uppercase tracking-wider flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] font-normal uppercase tracking-wider">
+                          {deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}
                         </span>
                       </>
                     )}
