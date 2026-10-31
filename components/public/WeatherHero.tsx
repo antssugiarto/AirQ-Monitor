@@ -367,12 +367,6 @@ export default function WeatherHero({
 
   const currentStatusText = activeStatus
 
-  const statusExplanation = isAbnormal
-    ? (deviceOperationalStatus === 'Nonaktif'
-        ? 'Koneksi perangkat terputus. Menampilkan data observasi terakhir sebelum nonaktif.'
-        : 'Sensor mengalami gangguan pembacaan. Menampilkan data observasi valid terakhir.')
-    : null
-
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
   const formattedTime = formatWibTime(timestamp)
   const pm25Formatted = sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--'
@@ -515,23 +509,21 @@ export default function WeatherHero({
                     >
                       {displayedScore}
                     </div>
-                    <p
-                      className="font-sans font-medium text-[16px] tracking-tight mt-2 transition-colors duration-300"
-                      style={{ color: statusColorHex }}
-                    >
-                      {displayedStatus}
-                    </p>
-                    {isAbnormal && (
-                      <div className="flex items-center gap-1.5 mt-2 font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase text-[#8C8C8C]">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                        <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif — Data Terakhir' : 'Sensor Bermasalah — Data Terakhir'}</span>
-                      </div>
-                    )}
-                    {statusExplanation && (
-                      <p className="text-[11px] text-[#595959] mt-1 font-normal leading-snug">
-                        {statusExplanation}
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      <p
+                        className="font-sans font-medium text-[16px] tracking-tight transition-colors duration-300"
+                        style={{ color: statusColorHex }}
+                      >
+                        {displayedStatus}
                       </p>
-                    )}
+                      {isAbnormal && (
+                        <span className="font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
+                          <span className="text-[#8C8C8C] select-none">·</span>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -597,23 +589,21 @@ export default function WeatherHero({
                   >
                     {displayedScore}
                   </div>
-                  <p
-                    className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight mt-2 transition-colors duration-300"
-                    style={{ color: statusColorHex }}
-                  >
-                    {displayedStatus}
-                  </p>
-                  {isAbnormal && (
-                    <div className="flex items-center gap-2 mt-2 font-mono text-[11px] lg:text-[12px] tracking-[0.08em] uppercase text-[#8C8C8C]">
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                      <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif — Observasi Terakhir' : 'Sensor Bermasalah — Observasi Terakhir'}</span>
-                    </div>
-                  )}
-                  {statusExplanation && (
-                    <p className="text-[12px] md:text-[13px] text-[#595959] mt-1.5 font-normal leading-relaxed max-w-md">
-                      {statusExplanation}
+                  <div className="flex items-center gap-2.5 mt-2 flex-wrap">
+                    <p
+                      className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight transition-colors duration-300"
+                      style={{ color: statusColorHex }}
+                    >
+                      {displayedStatus}
                     </p>
-                  )}
+                    {isAbnormal && (
+                      <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.08em] uppercase text-[#8C8C8C] flex items-center gap-1.5">
+                        <span className="text-[#8C8C8C] select-none">·</span>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                        <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -708,11 +698,6 @@ export default function WeatherHero({
                         isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                       }`}
                     >
-                      {isAbnormal && (
-                        <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] uppercase text-[#8C8C8C] pb-1">
-                          Panduan mitigasi berbasis observasi terakhir
-                        </p>
-                      )}
                       {activeStatus !== 'Mengumpulkan data' && recs.length > 0 ? (
                         recs.map((rec: string, idx: number) => (
                           <div

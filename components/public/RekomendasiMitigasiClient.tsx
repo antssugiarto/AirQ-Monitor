@@ -733,18 +733,21 @@ export default function RekomendasiMitigasiClient({
                     >
                       {displayedScore}
                     </span>
-                    <span
-                      className="font-sans font-medium text-[14px] md:text-[15px] tracking-tight mt-1 transition-colors duration-500"
-                      style={{ color: statusColorHex }}
-                    >
-                      {displayedStatus}
-                    </span>
-                    {isAbnormal && (
-                      <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] uppercase tracking-wider mt-1 flex items-center gap-1.5">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
-                        {deviceOperationalStatus === 'Nonaktif' ? 'Observasi Terakhir' : 'Sensor Bermasalah'}
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      <span
+                        className="font-sans font-medium text-[14px] md:text-[15px] tracking-tight transition-colors duration-500"
+                        style={{ color: statusColorHex }}
+                      >
+                        {displayedStatus}
                       </span>
-                    )}
+                      {isAbnormal && (
+                        <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="text-[#8C8C8C] select-none">·</span>
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                          <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Sensor Bermasalah'}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -891,11 +894,6 @@ export default function RekomendasiMitigasiClient({
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}
               >
-                {isAbnormal && (
-                  <p className="font-mono text-[11px] text-[#8C8C8C] pb-3 uppercase tracking-wider">
-                    Panduan mitigasi berbasis observasi terakhir
-                  </p>
-                )}
                 {status !== 'Mengumpulkan data' && currentRecs.length > 0 ? (
                   currentRecs.map((rec: string, idx: number) => (
                     <div
