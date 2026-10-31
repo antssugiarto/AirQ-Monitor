@@ -12,22 +12,23 @@ const INPUT_DEFAULT  = 'border-[#E5E2DC] focus:border-[#2A2A2A]'
 const INPUT_ERROR    = 'border-red-500 focus:border-red-500'
 const INPUT_DISABLED = 'border-[#E5E2DC] bg-[#F0EDE8] text-[#8C8C8C] cursor-not-allowed'
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
+function FieldLabel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <label className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase leading-snug">
+    <label className={`font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase leading-[16px] block ${className}`}>
       {children}
     </label>
   )
 }
 
-function Field({ label, id, type = "text", value, onChange, placeholder, hint, disabled = false, error, right }: {
+function Field({ label, id, type = "text", value, onChange, placeholder, hint, disabled = false, error, right, labelClassName }: {
   label: React.ReactNode; id: string; type?: string; value: string
   onChange: (v: string) => void; placeholder?: string; hint?: string
   disabled?: boolean; error?: string; right?: React.ReactNode
+  labelClassName?: string
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel className={labelClassName}>{label}</FieldLabel>
       <div className="relative">
         <input
           id={id} type={type} value={value} placeholder={placeholder} disabled={disabled}
@@ -381,7 +382,8 @@ export default function ProfileClient() {
         <FormSection label="Password" description="Gunakan password yang kuat dan tidak mudah ditebak.">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field
-              label={<>PASSWORD<br className="hidden sm:inline" /> LAMA</>}
+              label="Password Lama"
+              labelClassName="sm:min-h-[32px]"
               id="currentPassword"
               type={showCurrent ? "text" : "password"}
               value={currentPassword}
@@ -393,7 +395,8 @@ export default function ProfileClient() {
               </button>}
             />
             <Field
-              label={<>PASSWORD<br className="hidden sm:inline" /> BARU</>}
+              label="Password Baru"
+              labelClassName="sm:min-h-[32px]"
               id="newPassword"
               type={showNew ? "text" : "password"}
               value={newPassword}
@@ -406,7 +409,8 @@ export default function ProfileClient() {
               </button>}
             />
             <Field
-              label={<>KONFIRMASI<br className="hidden sm:inline" /> PASSWORD</>}
+              label="Konfirmasi Password"
+              labelClassName="sm:min-h-[32px]"
               id="confirmPassword"
               type={showConfirm ? "text" : "password"}
               value={confirmPassword}

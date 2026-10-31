@@ -478,13 +478,13 @@ export default function WeatherHero({
             {/* Tablet/Desktop: ISPU vertikal, polutan di bawah */}
             <div className="animate-count-up" style={{ animationDelay: '160ms' }}>
 
-              {/* Mobile: Status perangkat & waktu di atas ISPU agar tidak memotong polutan */}
+              {/* Status perangkat & waktu di atas ISPU untuk SEMUA mode (mobile, tablet, desktop) */}
               {(isAbnormal || formattedTime) && (
-                <div className="flex md:hidden items-center gap-1.5 font-mono text-[10px] sm:text-[11px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 flex-wrap">
+                <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap">
                   {isAbnormal && (
                     <>
                       <span>{deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}</span>
-                      {formattedTime && <span className="text-[#8C8C8C] text-[10px] select-none">·</span>}
+                      {formattedTime && <span className="text-[#8C8C8C] text-[10px] sm:text-[11px] select-none">·</span>}
                     </>
                   )}
                   {formattedTime && (
@@ -561,26 +561,10 @@ export default function WeatherHero({
               }`}>
                 {/* Header ISPU + Mode Switcher Tabs */}
                 <div className="flex flex-col gap-2 sm:gap-3">
-                  <div className="flex items-center gap-2 whitespace-nowrap flex-wrap">
+                  <div className="flex items-center gap-2 whitespace-nowrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                       ISPU
                     </span>
-                    {isAbnormal && (
-                      <>
-                        <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
-                        <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] text-[#8C8C8C] font-normal uppercase">
-                          {deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}
-                        </span>
-                      </>
-                    )}
-                    {formattedTime && (
-                      <>
-                        <span className="text-[#8C8C8C] text-[11px] select-none">·</span>
-                        <span className="font-mono text-[11px] lg:text-[12px] tracking-[0.12em] text-[#8C8C8C] font-normal uppercase">
-                          {deviceOperationalStatus === 'Nonaktif' ? `TERAKHIR AKTIF ${formattedTime}` : `DIPERBARUI ${formattedTime}`}
-                        </span>
-                      </>
-                    )}
                   </div>
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
