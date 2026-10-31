@@ -359,36 +359,27 @@ export default function WeatherHero({
     )
   }
 
-  // Pilih sumber rekomendasi: hanya dari cache AI (realtime/regulasi) atau regulatoryAiRecs.
-  // Jangan pernah fallback ke rekomendasi statis agar rekomendasi selalu murni dari AI.
+  // Pilih sumber rekomendasi: gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
   const activeAiRecs = aiDataCache[conditionKey] ?? regulatoryAiRecs ?? null
   const recs = (activeAiRecs && activeAiRecs[profile])
     ? activeAiRecs[profile]
-    : []
+    : (ACTIVITY_RECOMMENDATIONS[activeStatus]?.[profile] ?? [])
 
-  const currentStatusText = isAbnormal
-    ? (deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif' : 'Perangkat Bermasalah')
-    : activeStatus
+  const currentStatusText = activeStatus
 
   const statusExplanation = isAbnormal
     ? (deviceOperationalStatus === 'Nonaktif'
-        ? 'Perangkat pemantau saat ini sedang nonaktif atau tidak mengirimkan data.'
-        : 'Sensor pemantau saat ini sedang bermasalah atau tidak merespons dengan normal.')
+        ? 'Koneksi perangkat terputus. Menampilkan data observasi terakhir sebelum nonaktif.'
+        : 'Sensor mengalami gangguan pembacaan. Menampilkan data observasi valid terakhir.')
     : null
 
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
   const formattedTime = formatWibTime(timestamp)
-  const pm25Formatted = isAbnormal
-    ? '—'
-    : (sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--')
-  const coFormatted = isAbnormal
-    ? '—'
-    : (sensorReadings?.co != null ? Number(sensorReadings.co).toFixed(1) : '--')
+  const pm25Formatted = sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--'
+  const coFormatted   = sensorReadings?.co != null   ? Number(sensorReadings.co).toFixed(1)   : '--'
 
   // State transisi halus untuk Nilai & Status ISPU
-  const currentScoreStr = isAbnormal
-    ? '—'
-    : (activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0))
+  const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
@@ -530,8 +521,14 @@ export default function WeatherHero({
                     >
                       {displayedStatus}
                     </p>
+                    {isAbnormal && (
+                      <div className="flex items-center gap-1.5 mt-2 font-mono text-[10px] sm:text-[11px] tracking-[0.08em] uppercase text-[#8C8C8C]">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                        <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif — Data Terakhir' : 'Sensor Bermasalah — Data Terakhir'}</span>
+                      </div>
+                    )}
                     {statusExplanation && (
-                      <p className="text-[12px] text-[#595959] mt-1 font-normal leading-snug">
+                      <p className="text-[11px] text-[#595959] mt-1 font-normal leading-snug">
                         {statusExplanation}
                       </p>
                     )}
@@ -606,8 +603,14 @@ export default function WeatherHero({
                   >
                     {displayedStatus}
                   </p>
+                  {isAbnormal && (
+                    <div className="flex items-center gap-2 mt-2 font-mono text-[11px] lg:text-[12px] tracking-[0.08em] uppercase text-[#8C8C8C]">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${deviceOperationalStatus === 'Nonaktif' ? 'bg-[#DC2626]' : 'bg-[#D97706]'}`} />
+                      <span>{deviceOperationalStatus === 'Nonaktif' ? 'Perangkat Nonaktif — Observasi Terakhir' : 'Sensor Bermasalah — Observasi Terakhir'}</span>
+                    </div>
+                  )}
                   {statusExplanation && (
-                    <p className="text-[13px] md:text-[14px] text-[#595959] mt-1.5 font-normal leading-relaxed">
+                    <p className="text-[12px] md:text-[13px] text-[#595959] mt-1.5 font-normal leading-relaxed max-w-md">
                       {statusExplanation}
                     </p>
                   )}
@@ -705,13 +708,12 @@ export default function WeatherHero({
                         isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                       }`}
                     >
-                      {isAbnormal ? (
-                        <p className="text-[13px] md:text-[14px] text-[#8C8C8C] font-normal leading-relaxed">
-                          {deviceOperationalStatus === 'Nonaktif'
-                            ? 'Rekomendasi mitigasi tidak tersedia karena perangkat sensor sedang nonaktif.'
-                            : 'Rekomendasi mitigasi tidak tersedia karena sensor pemantau sedang bermasalah.'}
+                      {isAbnormal && (
+                        <p className="font-mono text-[10px] sm:text-[11px] tracking-[0.1em] uppercase text-[#8C8C8C] pb-1">
+                          Panduan mitigasi berbasis observasi terakhir
                         </p>
-                      ) : activeStatus !== 'Mengumpulkan data' && recs.length > 0 ? (
+                      )}
+                      {activeStatus !== 'Mengumpulkan data' && recs.length > 0 ? (
                         recs.map((rec: string, idx: number) => (
                           <div
                             key={`${effectiveData?.device_id || device?.id || ''}-${profile}-${idx}`}
