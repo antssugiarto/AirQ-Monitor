@@ -286,17 +286,41 @@ export async function processSensorData(params: SensorInput) {
       lastNormalReading = readingRow ?? null
     }
 
+    let fuzzyScore = lastNormalResult?.fuzzy_score ?? 0
+    let airStatus: AirQualityStatus = (lastNormalResult?.status as AirQualityStatus) ?? 'Sedang'
+    let dominant = lastNormalResult?.dominant_pollutant ?? 'PM2.5'
+
+    if (lastNormalReading && (!lastNormalResult || fuzzyScore === 0)) {
+      const evaluated = evaluateAirQuality(Number(lastNormalReading.pm25) || 0, Number(lastNormalReading.co) || 0)
+      fuzzyScore = evaluated.score
+      airStatus = evaluated.status as AirQualityStatus
+      dominant = evaluated.dominantPollutant
+    }
+
+    const effectiveNormalResult = (lastNormalResult && lastNormalResult.fuzzy_score > 0)
+      ? lastNormalResult
+      : (lastNormalReading ? {
+          id: lastNormalResult?.id || `normal-${device.id}`,
+          reading_id: lastNormalReading.id,
+          device_id: device.id,
+          fuzzy_score: fuzzyScore,
+          status: airStatus,
+          dominant_pollutant: dominant,
+          created_at: lastNormalReading.created_at,
+          sensor_readings: lastNormalReading,
+        } : null)
+
     const realtimeResult = {
-      fuzzy_score:        lastNormalResult?.fuzzy_score ?? 0,
-      status:             (lastNormalResult?.status as AirQualityStatus) ?? 'Sedang',
-      dominant_pollutant: lastNormalResult?.dominant_pollutant ?? 'PM2.5',
+      fuzzy_score:        fuzzyScore,
+      status:             airStatus,
+      dominant_pollutant: dominant,
     }
 
     // Broadcast pembaruan ke klien dengan data normal terakhir + status Bermasalah
     broadcastSensorUpdate({
       deviceId: device.id,
       reading: lastNormalReading,
-      result: lastNormalResult,
+      result: effectiveNormalResult,
       realtimeResult,
       isHourlyRecalculated: false,
       status: 'Bermasalah',
@@ -305,7 +329,7 @@ export async function processSensorData(params: SensorInput) {
 
     return {
       reading: lastNormalReading,
-      result: lastNormalResult,
+      result: effectiveNormalResult,
       realtimeResult,
       fuzzyDetails: null,
       ispuOfficial: null,

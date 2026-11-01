@@ -270,20 +270,56 @@ export default function RekomendasiMitigasiClient({
       Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
     ))
 
-  // Ketika sensor bermasalah, hentikan kalkulasi baru dan pakai nilai terakhir saat normal.
-  // Selama sensor normal, evaluasi waktu nyata berjalan lancar.
-  const realtimeFuzzy = useMemo(() => {
-    if (!hasSensors || isSensorProblematic) return null
-    return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
-  }, [hasSensors, isSensorProblematic, sensorReadings?.pm25, sensorReadings?.co])
+  const isReadingValid = hasSensors &&
+    Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
+    Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
-  const activeFuzzyScore = ispuMode === 'realtime' && realtimeFuzzy != null
-    ? realtimeFuzzy.score
-    : (activeData?.fuzzy_score ?? 0)
+  // Selama sensor normal dan valid, evaluasi waktu nyata berjalan lancar.
+  const currentFuzzy = useMemo(() => {
+    if (!isReadingValid) return null
+    return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
+  }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  const normalStatus: AirQualityStatus = ispuMode === 'realtime' && realtimeFuzzy != null
-    ? (realtimeFuzzy.status as AirQualityStatus)
-    : (activeData?.status || 'Mengumpulkan data')
+  // Simpan nilai valid terakhir saat normal agar saat sensor bermasalah atau nonaktif,
+  // sistem tetap menampilkan nilai terakhir saat normal (seperti saat nonaktif).
+  const lastValidRef = useRef<{
+    fuzzyScore: number
+    status: AirQualityStatus
+    pm25: number
+    co: number
+    timestamp: string | null
+  } | null>(null)
+
+  if (isReadingValid && currentFuzzy) {
+    lastValidRef.current = {
+      fuzzyScore: currentFuzzy.score,
+      status: currentFuzzy.status as AirQualityStatus,
+      pm25: Number(sensorReadings.pm25),
+      co: Number(sensorReadings.co),
+      timestamp: timestamp || null,
+    }
+  } else if (!lastValidRef.current && activeData && activeData.fuzzy_score > 0 && activeData.status !== 'Mengumpulkan data') {
+    lastValidRef.current = {
+      fuzzyScore: activeData.fuzzy_score,
+      status: activeData.status,
+      pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
+      co: hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : 0,
+      timestamp: timestamp || null,
+    }
+  }
+
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal
+  const activeFuzzyScore = ispuMode === 'realtime'
+    ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+    : (activeData?.fuzzy_score && activeData.fuzzy_score > 0
+        ? activeData.fuzzy_score
+        : (lastValidRef.current?.fuzzyScore ?? 0))
+
+  const normalStatus: AirQualityStatus = ispuMode === 'realtime'
+    ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (activeData?.status || 'Mengumpulkan data'))
+    : (activeData?.status && activeData.status !== 'Mengumpulkan data'
+        ? activeData.status
+        : (lastValidRef.current?.status || 'Mengumpulkan data'))
 
   const status: AirQualityStatus = normalStatus
 
@@ -406,8 +442,16 @@ export default function RekomendasiMitigasiClient({
   const statusColorHex = getStatusColorHex(displayedStatus)
 
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
-  const pm25Formatted = activeData?.sensor_readings?.pm25 != null ? activeData.sensor_readings.pm25.toFixed(1) : '--'
-  const coFormatted   = activeData?.sensor_readings?.co != null   ? activeData.sensor_readings.co.toFixed(1)   : '--'
+  const effectivePm25 = isReadingValid
+    ? Number(sensorReadings.pm25)
+    : (lastValidRef.current?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+
+  const effectiveCo = isReadingValid
+    ? Number(sensorReadings.co)
+    : (lastValidRef.current?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+
+  const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
+  const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
   const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
@@ -749,7 +793,7 @@ export default function RekomendasiMitigasiClient({
                       <>
                         <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
                         <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] font-normal uppercase tracking-wider">
-                          {deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}
+                          PERANGKAT NONAKTIF
                         </span>
                       </>
                     )}

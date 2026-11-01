@@ -238,20 +238,56 @@ export default function WeatherHero({
       Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
     ))
 
-  // Ketika sensor bermasalah, hentikan kalkulasi baru dan pakai nilai terakhir saat normal.
-  // Selama sensor normal, evaluasi waktu nyata berjalan lancar.
-  const realtimeFuzzy = useMemo(() => {
-    if (!hasSensors || isSensorProblematic) return null
-    return evaluateAirQuality(Number(sensorReadings.pm25) || 0, Number(sensorReadings.co) || 0)
-  }, [hasSensors, isSensorProblematic, sensorReadings?.pm25, sensorReadings?.co])
+  const isReadingValid = hasSensors &&
+    Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
+    Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
-  const activeFuzzyScore = ispuMode === 'realtime' && realtimeFuzzy != null
-    ? realtimeFuzzy.score
-    : (effectiveData?.fuzzy_score ?? 0)
+  // Selama sensor normal dan valid, evaluasi waktu nyata berjalan lancar.
+  const currentFuzzy = useMemo(() => {
+    if (!isReadingValid) return null
+    return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
+  }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  const activeStatus = ispuMode === 'realtime' && realtimeFuzzy != null
-    ? (realtimeFuzzy.status as AirQualityStatus)
-    : (effectiveData?.status ?? 'Mengumpulkan data')
+  // Simpan nilai valid terakhir saat normal agar saat sensor bermasalah atau nonaktif,
+  // sistem tetap menampilkan nilai terakhir saat normal (seperti saat nonaktif).
+  const lastValidRef = useRef<{
+    fuzzyScore: number
+    status: AirQualityStatus
+    pm25: number
+    co: number
+    timestamp: string | null
+  } | null>(null)
+
+  if (isReadingValid && currentFuzzy) {
+    lastValidRef.current = {
+      fuzzyScore: currentFuzzy.score,
+      status: currentFuzzy.status as AirQualityStatus,
+      pm25: Number(sensorReadings.pm25),
+      co: Number(sensorReadings.co),
+      timestamp: dataTimestamp || null,
+    }
+  } else if (!lastValidRef.current && effectiveData && effectiveData.fuzzy_score > 0 && effectiveData.status !== 'Mengumpulkan data') {
+    lastValidRef.current = {
+      fuzzyScore: effectiveData.fuzzy_score,
+      status: effectiveData.status,
+      pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
+      co: hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : 0,
+      timestamp: dataTimestamp || null,
+    }
+  }
+
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal
+  const activeFuzzyScore = ispuMode === 'realtime'
+    ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+    : (effectiveData?.fuzzy_score && effectiveData.fuzzy_score > 0
+        ? effectiveData.fuzzy_score
+        : (lastValidRef.current?.fuzzyScore ?? 0))
+
+  const activeStatus = ispuMode === 'realtime'
+    ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+    : (effectiveData?.status && effectiveData.status !== 'Mengumpulkan data'
+        ? effectiveData.status
+        : (lastValidRef.current?.status ?? 'Mengumpulkan data'))
 
   const regulatoryAiRecs = useMemo(() => {
     if (!initialAiData) return null
@@ -388,9 +424,21 @@ export default function WeatherHero({
   const currentStatusText = activeStatus
 
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
-  const formattedTime = formatWibTime(timestamp)
-  const pm25Formatted = sensorReadings?.pm25 != null ? Number(sensorReadings.pm25).toFixed(1) : '--'
-  const coFormatted   = sensorReadings?.co != null   ? Number(sensorReadings.co).toFixed(1)   : '--'
+  const effectivePm25 = isReadingValid
+    ? Number(sensorReadings.pm25)
+    : (lastValidRef.current?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+
+  const effectiveCo = isReadingValid
+    ? Number(sensorReadings.co)
+    : (lastValidRef.current?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+
+  const effectiveTimestamp = (!isReadingValid && lastValidRef.current?.timestamp)
+    ? lastValidRef.current.timestamp
+    : (timestamp || null)
+
+  const formattedTime = formatWibTime(effectiveTimestamp)
+  const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
+  const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
 
   // State transisi halus untuk Nilai & Status ISPU
   const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
@@ -501,14 +549,14 @@ export default function WeatherHero({
               {/* Status perangkat & waktu di atas ISPU untuk SEMUA mode (mobile, tablet, desktop) */}
               {(isAbnormal || formattedTime) && (
                 <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap">
-                  {isAbnormal && (
+                  {isAbnormal ? (
                     <>
-                      <span>{deviceOperationalStatus === 'Nonaktif' ? 'PERANGKAT NONAKTIF' : 'SENSOR BERMASALAH'}</span>
+                      <span>PERANGKAT NONAKTIF</span>
                       {formattedTime && <span className="text-[#8C8C8C] text-[10px] sm:text-[11px] select-none">·</span>}
+                      {formattedTime && <span>TERAKHIR AKTIF {formattedTime}</span>}
                     </>
-                  )}
-                  {formattedTime && (
-                    <span>{deviceOperationalStatus === 'Nonaktif' ? `TERAKHIR AKTIF ${formattedTime}` : `DIPERBARUI ${formattedTime}`}</span>
+                  ) : (
+                    formattedTime && <span>TERAKHIR DIPERBARUI {formattedTime}</span>
                   )}
                 </div>
               )}
