@@ -305,15 +305,18 @@ void connectWiFi() {
 
   WiFi.persistent(false);
   WiFi.disconnect(true);
-  delay(200);
+  delay(100);
 
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   unsigned long startAttempt = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 20000) {
+  while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 15000) {
     delay(500);
     Serial.print(".");
+    yield();
   }
 
   if (WiFi.status() == WL_CONNECTED) {
@@ -337,25 +340,31 @@ void sendDataToServer() {
   float sendPm25 = isfinite(pmValueUGM3) ? pmValueUGM3 : 0.0f;
   float sendCo   = isfinite(coValueUGM3) ? coValueUGM3 : 0.0f;
 
-  HTTPClient http;
-  bool isHttps = String(SERVER_URL).startsWith("https://");
+  yield();
+  ESP.wdtFeed();
 
-  WiFiClientSecure secureClient;
-  WiFiClient standardClient;
-
-  if (isHttps) {
-    secureClient.setInsecure();
-    secureClient.setBufferSizes(1024, 1024);
-    secureClient.setTimeout(4000);
-    http.begin(secureClient, SERVER_URL);
-  } else {
-    standardClient.setTimeout(4000);
-    http.begin(standardClient, SERVER_URL);
+  WiFiClientSecure* secureClient = new WiFiClientSecure();
+  if (!secureClient) {
+    Serial.println("[Kirim] Gagal alokasi memori secureClient.");
+    return;
   }
 
-  http.setTimeout(4000);
+  // Konfigurasi BearSSL untuk HTTPS Vercel
+  secureClient->setInsecure();
+  secureClient->setBufferSizes(4096, 512); // Buffer RX 4KB cukup untuk certificate chain Vercel (~3.2KB), TX 512B
+  secureClient->setTimeout(3000);
+
+  HTTPClient http;
+  http.setTimeout(3000);
+  http.setReuse(false);
+
+  if (!http.begin(*secureClient, SERVER_URL)) {
+    Serial.println("[Kirim] Gagal memulai koneksi HTTP.");
+    delete secureClient;
+    return;
+  }
+
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("ngrok-skip-browser-warning", "true");
 
   String payload = "{";
   payload += "\"device_id\":\"" + String(DEVICE_ID) + "\",";
@@ -363,7 +372,10 @@ void sendDataToServer() {
   payload += "\"co\":"          + String(sendCo, 2);
   payload += "}";
 
+  yield();
   int httpCode = http.POST(payload);
+  yield();
+  ESP.wdtFeed();
 
   Serial.print("[Kirim] Status: ");
   Serial.print(httpCode);
@@ -376,30 +388,30 @@ void sendDataToServer() {
   }
 
   http.end();
-  if (isHttps) {
-    secureClient.stop();
-  }
+  secureClient->stop();
+  delete secureClient;
 }
 
 void setup() {
   Serial.begin(115200);
 
-  // 1. Hubungkan WiFi paling pertama
-  connectWiFi();
-
-  // 2. Setup pin sensor & indikator
+  // 1. Setup pin sensor & indikator LANGSUNG di awal
+  // Begitu dicolok ke power, LED KUNING LANGSUNG MENYALA SEKETIKA
   pinMode(PM_LED_PIN,     OUTPUT);
   pinMode(GREEN_LED_PIN,  OUTPUT);
   pinMode(YELLOW_LED_PIN, OUTPUT);
 
   digitalWrite(PM_LED_PIN,     HIGH);
   digitalWrite(GREEN_LED_PIN,  LOW);
-  digitalWrite(YELLOW_LED_PIN, HIGH);
+  digitalWrite(YELLOW_LED_PIN, HIGH); // LED KUNING LANGSUNG MENYALA!
 
   Wire.begin(D2, D1);
   Wire.setClock(100000);
 
   delay(100);
+
+  // 2. Hubungkan WiFi (LED kuning tetap menyala tanda sistem sedang bersiap)
+  connectWiFi();
 
   // 3. Kalibrasi sensor & pemanasan
   calibrateBaseline();
