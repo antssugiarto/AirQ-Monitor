@@ -19,11 +19,11 @@ const uint16_t ADS_MQ7_CONFIG = 0xC3E3;
 const uint16_t ADS_GP_CONFIG  = 0xD3E3;
 const float    ADS_LSB_V      = 0.000125f;
 
-const float PM_SENSITIVITY        = 0.5f;
+const float PM_SENSITIVITY        = 0.18f;   // Dikalibrasi agar responsif: delta 0.8V - 1.0V asap mencapai 500+ ug/m3
 const float PM_BASELINE_UG_M3     = 25.0f;
 const float PM_MAX_UG_M3          = 2000.0f; // Sesuai batas atas sistem (SENSOR_PM25_MAX_THRESHOLD = 2000)
 const float PM_MIN_VALID_VOLTAGE  = 0.40f;   // Batas bawah deteksi cabut (cabut = 0.2V, udara bersih = 0.6V - 0.7V)
-const float PM_MAX_VALID_VOLTAGE  = 3.30f;
+const float PM_MAX_VALID_VOLTAGE  = 3.80f;   // Batas atas diperluas agar asap pekat tidak dianggap error
 
 const float MQ7_VC                = 5.0f;
 const float MQ7_RL_OHM            = 2000.0f;
@@ -32,11 +32,11 @@ const float CO_CURVE_A            = 100.0f;
 const float CO_CURVE_B            = -1.5f;
 const float CO_UG_M3_PER_PPM      = 1145.0f;
 const float MQ7_MIN_VALID_VOLTAGE = 0.45f;
-const float MQ7_MAX_VALID_VOLTAGE = 3.30f;
+const float MQ7_MAX_VALID_VOLTAGE = 4.50f;   // Diperluas ke 4.50V (karena sensor 5V saat asap tebal bisa 3.5V-4.0V)
 
 const float CO_DISPLAY_BASELINE_PPM = 0.48f;
 const float CO_RESPONSE_EXPONENT    = 30.0f; // Eksponen penuh agar sensitif mendeteksi asap CO hingga 45k+
-const float CO_MAX_UG_M3            = 200000.0f; // Sesuai batas atas sistem (SENSOR_CO_MAX_THRESHOLD = 200.000 ug/m3)
+const float CO_MAX_UG_M3            = 2000000.0f; // Batas atas CO 2.000.000 ug/m3 (2 juta ug/m3)
 
 const unsigned long WARMUP_TIME_MS        = 30000UL;
 const unsigned long SAMPLE_INTERVAL_MS    = 1000UL;
@@ -129,8 +129,18 @@ void calibrateBaseline() {
     delay(1000);
   }
 
-  pmBaselineVoltage = (countPM > 0) ? (sumPM / countPM) : 0.0f;
-  coBaselineVoltage = (countCO > 0) ? (sumCO / countCO) : NAN;
+  pmBaselineVoltage = (countPM > 0) ? (sumPM / countPM) : 0.65f;
+  coBaselineVoltage = (countCO > 0) ? (sumCO / countCO) : 0.80f;
+
+  // Pengamanan batas baseline: pastikan baseline hanya mengambil rentang udara bersih
+  // Mencegah baseline terkontaminasi asap jika alat dinyalakan saat ada asap di sekitar
+  if (pmBaselineVoltage > 0.80f) pmBaselineVoltage = 0.80f;
+  if (pmBaselineVoltage < 0.45f) pmBaselineVoltage = 0.60f;
+
+  if (isfinite(coBaselineVoltage)) {
+    if (coBaselineVoltage > 1.10f) coBaselineVoltage = 1.10f;
+    if (coBaselineVoltage < 0.50f) coBaselineVoltage = 0.80f;
+  }
 
   Serial.println();
   Serial.println("--- Baseline ---");

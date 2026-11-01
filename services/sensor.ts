@@ -18,7 +18,7 @@ import { broadcastSensorUpdate } from '@/services/realtime'
 const OFFLINE_THRESHOLD_MS = 15 * 1000
 const SENSOR_DEAD_THRESHOLD = 0
 export const SENSOR_PM25_MAX_THRESHOLD = 2000
-export const SENSOR_CO_MAX_THRESHOLD = 200000
+export const SENSOR_CO_MAX_THRESHOLD = 2000000
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
 const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
