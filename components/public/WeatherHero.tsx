@@ -235,12 +235,12 @@ export default function WeatherHero({
     device?.sensor_co_status === 'Bermasalah' ||
     (hasSensors && (
       Number(sensorReadings.pm25) <= 0 || Number(sensorReadings.pm25) > 2000 ||
-      Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 2000000
+      Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
     ))
 
   const isReadingValid = hasSensors &&
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
-    Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 2000000
+    Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
   // Selama sensor normal dan valid, evaluasi waktu nyata berjalan lancar.
   const currentFuzzy = useMemo(() => {

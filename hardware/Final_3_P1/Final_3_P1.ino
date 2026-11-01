@@ -36,7 +36,7 @@ const float MQ7_MAX_VALID_VOLTAGE = 4.50f;   // Diperluas ke 4.50V (karena senso
 
 const float CO_DISPLAY_BASELINE_PPM = 0.48f;
 const float CO_RESPONSE_EXPONENT    = 30.0f; // Eksponen penuh agar sensitif mendeteksi asap CO hingga 45k+
-const float CO_MAX_UG_M3            = 2000000.0f; // Batas atas CO 2.000.000 ug/m3 (2 juta ug/m3)
+const float CO_MAX_UG_M3            = 200000.0f; // Batas atas CO 200.000 ug/m3 (200k)
 
 const unsigned long WARMUP_TIME_MS        = 30000UL;
 const unsigned long SAMPLE_INTERVAL_MS    = 1000UL;
