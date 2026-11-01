@@ -308,18 +308,14 @@ export default function RekomendasiMitigasiClient({
     }
   }
 
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
     ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
-    : (activeData?.fuzzy_score && activeData.fuzzy_score > 0
-        ? activeData.fuzzy_score
-        : (lastValidRef.current?.fuzzyScore ?? 0))
+    : (activeData?.fuzzy_score ?? 0)
 
   const normalStatus: AirQualityStatus = ispuMode === 'realtime'
     ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (activeData?.status || 'Mengumpulkan data'))
-    : (activeData?.status && activeData.status !== 'Mengumpulkan data'
-        ? activeData.status
-        : (lastValidRef.current?.status || 'Mengumpulkan data'))
+    : (activeData?.status || 'Mengumpulkan data')
 
   const status: AirQualityStatus = normalStatus
 

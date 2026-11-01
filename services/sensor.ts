@@ -259,19 +259,18 @@ export async function processSensorData(params: SensorInput) {
       }).catch(err => console.error('[sensor] Gagal kirim notif status Bermasalah:', err))
     }
 
-    // Ambil data kualitas udara dan pembacaan terakhir saat normal
+    // Ambil data kualitas udara regulasi terakhir yang tercatat di database
     const supabase = createAdminClient()
-    const { data: lastNormalResult } = await supabase
+    const { data: latestRegulatoryResult } = await supabase
       .from('air_quality_results')
       .select('*, sensor_readings(*)')
       .eq('device_id', device.id)
-      .neq('status', 'Mengumpulkan data')
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
 
-    let lastNormalReading: SensorReading | null = (lastNormalResult?.sensor_readings as SensorReading) ?? null
-    if (!lastNormalReading) {
+    let lastNormalReading: SensorReading | null = (latestRegulatoryResult?.sensor_readings as SensorReading) ?? null
+    if (!lastNormalReading || lastNormalReading.pm25 <= SENSOR_DEAD_THRESHOLD || lastNormalReading.co <= SENSOR_DEAD_THRESHOLD) {
       const { data: readingRow } = await supabase
         .from('sensor_readings')
         .select('*')
@@ -286,41 +285,27 @@ export async function processSensorData(params: SensorInput) {
       lastNormalReading = readingRow ?? null
     }
 
-    let fuzzyScore = lastNormalResult?.fuzzy_score ?? 0
-    let airStatus: AirQualityStatus = (lastNormalResult?.status as AirQualityStatus) ?? 'Sedang'
-    let dominant = lastNormalResult?.dominant_pollutant ?? 'PM2.5'
-
-    if (lastNormalReading && (!lastNormalResult || fuzzyScore === 0)) {
+    // Evaluasi fuzzy waktu nyata berdasarkan pembacaan normal terakhir
+    let realtimeResult = null
+    if (lastNormalReading) {
       const evaluated = evaluateAirQuality(Number(lastNormalReading.pm25) || 0, Number(lastNormalReading.co) || 0)
-      fuzzyScore = evaluated.score
-      airStatus = evaluated.status as AirQualityStatus
-      dominant = evaluated.dominantPollutant
+      realtimeResult = {
+        fuzzy_score:        evaluated.score,
+        status:             evaluated.status as AirQualityStatus,
+        dominant_pollutant: evaluated.dominantPollutant,
+      }
     }
 
-    const effectiveNormalResult = (lastNormalResult && lastNormalResult.fuzzy_score > 0)
-      ? lastNormalResult
-      : (lastNormalReading ? {
-          id: lastNormalResult?.id || `normal-${device.id}`,
-          reading_id: lastNormalReading.id,
-          device_id: device.id,
-          fuzzy_score: fuzzyScore,
-          status: airStatus,
-          dominant_pollutant: dominant,
-          created_at: lastNormalReading.created_at,
-          sensor_readings: lastNormalReading,
-        } : null)
+    const effectiveRegulatoryResult = latestRegulatoryResult ? {
+      ...latestRegulatoryResult,
+      sensor_readings: lastNormalReading || latestRegulatoryResult.sensor_readings,
+    } : null
 
-    const realtimeResult = {
-      fuzzy_score:        fuzzyScore,
-      status:             airStatus,
-      dominant_pollutant: dominant,
-    }
-
-    // Broadcast pembaruan ke klien dengan data normal terakhir + status Bermasalah
+    // Broadcast pembaruan ke klien: result adalah data regulasi asli, realtimeResult adalah data waktu nyata
     broadcastSensorUpdate({
       deviceId: device.id,
       reading: lastNormalReading,
-      result: effectiveNormalResult,
+      result: effectiveRegulatoryResult,
       realtimeResult,
       isHourlyRecalculated: false,
       status: 'Bermasalah',
@@ -329,7 +314,7 @@ export async function processSensorData(params: SensorInput) {
 
     return {
       reading: lastNormalReading,
-      result: effectiveNormalResult,
+      result: effectiveRegulatoryResult,
       realtimeResult,
       fuzzyDetails: null,
       ispuOfficial: null,

@@ -276,18 +276,14 @@ export default function WeatherHero({
     }
   }
 
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
     ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
-    : (effectiveData?.fuzzy_score && effectiveData.fuzzy_score > 0
-        ? effectiveData.fuzzy_score
-        : (lastValidRef.current?.fuzzyScore ?? 0))
+    : (effectiveData?.fuzzy_score ?? 0)
 
   const activeStatus = ispuMode === 'realtime'
     ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
-    : (effectiveData?.status && effectiveData.status !== 'Mengumpulkan data'
-        ? effectiveData.status
-        : (lastValidRef.current?.status ?? 'Mengumpulkan data'))
+    : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
     if (!initialAiData) return null
