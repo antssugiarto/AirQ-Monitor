@@ -4,6 +4,7 @@ import PublicAppSlider from '@/components/public/PublicAppSlider'
 import { profiles, Profile } from '@/lib/constants/recommendations'
 import { IspuMode } from '@/types'
 import { loadInitialAiData } from '@/lib/server/loadInitialAiData'
+import { loadLastValidReadings } from '@/lib/server/loadLastValidReadings'
 
 // Halaman selalu dinamis dan responsif terhadap perubahan data terbaru
 export const dynamic = 'force-dynamic'
@@ -43,7 +44,11 @@ export default async function RekomendasiPage() {
       .limit(100),
   ])
 
-  const initialAiData = await loadInitialAiData(supabase, recentResults)
+  const deviceIds = (devices || []).map(d => d.id)
+  const [initialAiData, initialLastValidReadings] = await Promise.all([
+    loadInitialAiData(supabase, recentResults),
+    loadLastValidReadings(supabase, deviceIds),
+  ])
 
   return (
     <PublicAppSlider
@@ -55,6 +60,7 @@ export default async function RekomendasiPage() {
       initialProfile={initialProfile}
       initialPushSubscribed={initialPushSubscribed}
       initialIspuMode={initialIspuMode}
+      initialLastValidReadings={initialLastValidReadings}
     />
   )
 }

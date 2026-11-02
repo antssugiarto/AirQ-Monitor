@@ -27,6 +27,7 @@ interface Props {
   onNavigateToAuth?: () => void
   ispuMode?: IspuMode
   onIspuModeChange?: (mode: IspuMode) => void
+  initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
 // Tampilan dashboard utama beranda publik
@@ -45,6 +46,7 @@ export default function DashboardClient({
   onNavigateToAuth,
   ispuMode: propsIspuMode,
   onIspuModeChange: propsOnIspuModeChange,
+  initialLastValidReadings,
 }: Props) {
   const [internalResults, setInternalResults] = useState<AirQualityResultWithReading[]>(recentResults)
   const [internalReadings, setInternalReadings] = useState<SensorReading[]>([])
@@ -349,6 +351,7 @@ export default function DashboardClient({
         onNavigateToRekomendasi={onNavigateToRekomendasi}
         ispuMode={currentIspuMode}
         onIspuModeChange={handleIspuModeChange}
+        initialLastValidReadings={initialLastValidReadings}
         geoLocationSlot={
           <GeoLocationSection
             locations={liveLocations}

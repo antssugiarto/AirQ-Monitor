@@ -20,6 +20,7 @@ interface PublicAppSliderProps {
   initialProfile?: Profile
   initialPushSubscribed?: boolean
   initialIspuMode?: IspuMode
+  initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
 export default function PublicAppSlider({
@@ -31,6 +32,7 @@ export default function PublicAppSlider({
   initialProfile,
   initialPushSubscribed,
   initialIspuMode = 'realtime',
+  initialLastValidReadings,
 }: PublicAppSliderProps) {
   const router = useRouter()
   const isDirectRekomendasi = initialView === 'rekomendasi'
@@ -450,6 +452,7 @@ export default function PublicAppSlider({
             onNavigateToAuth={handleNavigateToAuth}
             ispuMode={ispuMode}
             onIspuModeChange={handleIspuModeChange}
+            initialLastValidReadings={initialLastValidReadings}
           />
         </div>
       )}
@@ -471,6 +474,7 @@ export default function PublicAppSlider({
             transitionPhase={transitionPhase}
             onShrinkComplete={() => setTransitionPhase('expanded')}
             ispuMode={ispuMode}
+            initialLastValidReadings={initialLastValidReadings}
           />
         </div>
       )}

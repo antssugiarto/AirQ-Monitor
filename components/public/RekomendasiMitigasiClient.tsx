@@ -29,6 +29,7 @@ interface Props {
   activeDeviceId?: string | null
   onDeviceChange?: (deviceId: string) => void
   ispuMode?: IspuMode
+  initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
 export default function RekomendasiMitigasiClient({
@@ -45,6 +46,7 @@ export default function RekomendasiMitigasiClient({
   activeDeviceId: propsActiveDeviceId,
   onDeviceChange: propsOnDeviceChange,
   ispuMode: propsIspuMode,
+  initialLastValidReadings,
 }: Props) {
   const isShrinking = transitionPhase === 'shrinking'
   const isExpanding = transitionPhase === 'expanding'
@@ -280,26 +282,38 @@ export default function RekomendasiMitigasiClient({
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
   }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  // Simpan nilai valid terakhir saat normal agar saat sensor bermasalah atau nonaktif,
-  // sistem tetap menampilkan nilai terakhir saat normal (seperti saat nonaktif).
-  const lastValidRef = useRef<{
+  // Simpan nilai valid terakhir per perangkat agar saat sensor bermasalah atau nonaktif,
+  // sistem tetap menampilkan nilai terakhir saat normal (termasuk saat refresh atau ganti perangkat).
+  const lastValidMapRef = useRef<Record<string, {
     fuzzyScore: number
     status: AirQualityStatus
     pm25: number
     co: number
     timestamp: string | null
-  } | null>(null)
+  }>>({})
 
-  if (isReadingValid && currentFuzzy) {
-    lastValidRef.current = {
+  // Seed dari data SSR (initialLastValidReadings) jika belum ada di ref
+  if (activeDeviceId && initialLastValidReadings?.[activeDeviceId] && !lastValidMapRef.current[activeDeviceId]) {
+    const seed = initialLastValidReadings[activeDeviceId]
+    lastValidMapRef.current[activeDeviceId] = {
+      fuzzyScore: seed.fuzzyScore,
+      status: seed.status as AirQualityStatus,
+      pm25: seed.pm25,
+      co: seed.co,
+      timestamp: seed.timestamp,
+    }
+  }
+
+  if (isReadingValid && currentFuzzy && activeDeviceId) {
+    lastValidMapRef.current[activeDeviceId] = {
       fuzzyScore: currentFuzzy.score,
       status: currentFuzzy.status as AirQualityStatus,
       pm25: Number(sensorReadings.pm25),
       co: Number(sensorReadings.co),
       timestamp: timestamp || null,
     }
-  } else if (!lastValidRef.current && activeData && activeData.fuzzy_score > 0 && activeData.status !== 'Mengumpulkan data') {
-    lastValidRef.current = {
+  } else if (activeDeviceId && !lastValidMapRef.current[activeDeviceId] && activeData && activeData.fuzzy_score > 0 && activeData.status !== 'Mengumpulkan data') {
+    lastValidMapRef.current[activeDeviceId] = {
       fuzzyScore: activeData.fuzzy_score,
       status: activeData.status,
       pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
@@ -308,13 +322,15 @@ export default function RekomendasiMitigasiClient({
     }
   }
 
+  const currentLastValid = activeDeviceId ? lastValidMapRef.current[activeDeviceId] : null
+
   // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+    ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
     : (activeData?.fuzzy_score ?? 0)
 
   const normalStatus: AirQualityStatus = ispuMode === 'realtime'
-    ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (activeData?.status || 'Mengumpulkan data'))
+    ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
     : (activeData?.status || 'Mengumpulkan data')
 
   const status: AirQualityStatus = normalStatus
@@ -440,11 +456,11 @@ export default function RekomendasiMitigasiClient({
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
   const effectivePm25 = isReadingValid
     ? Number(sensorReadings.pm25)
-    : (lastValidRef.current?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
 
   const effectiveCo = isReadingValid
     ? Number(sensorReadings.co)
-    : (lastValidRef.current?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
 
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'

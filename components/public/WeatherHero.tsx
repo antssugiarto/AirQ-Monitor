@@ -23,6 +23,7 @@ interface Props {
   initialPushSubscribed?: boolean
   ispuMode?: IspuMode
   onIspuModeChange?: (mode: IspuMode) => void
+  initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
 function formatWibTime(timestamp?: string | null): string | null {
@@ -119,6 +120,7 @@ export default function WeatherHero({
   initialPushSubscribed,
   ispuMode: propsIspuMode,
   onIspuModeChange,
+  initialLastValidReadings,
 }: Props) {
   const isClient = useIsClient()
   const [profile, setProfile] = useState<Profile>(() => {
@@ -248,26 +250,38 @@ export default function WeatherHero({
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
   }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  // Simpan nilai valid terakhir saat normal agar saat sensor bermasalah atau nonaktif,
-  // sistem tetap menampilkan nilai terakhir saat normal (seperti saat nonaktif).
-  const lastValidRef = useRef<{
+  // Simpan nilai valid terakhir per perangkat agar saat sensor bermasalah atau nonaktif,
+  // sistem tetap menampilkan nilai terakhir saat normal (termasuk saat refresh atau ganti perangkat).
+  const lastValidMapRef = useRef<Record<string, {
     fuzzyScore: number
     status: AirQualityStatus
     pm25: number
     co: number
     timestamp: string | null
-  } | null>(null)
+  }>>({})
 
-  if (isReadingValid && currentFuzzy) {
-    lastValidRef.current = {
+  // Seed dari data SSR (initialLastValidReadings) jika belum ada di ref
+  if (device?.id && initialLastValidReadings?.[device.id] && !lastValidMapRef.current[device.id]) {
+    const seed = initialLastValidReadings[device.id]
+    lastValidMapRef.current[device.id] = {
+      fuzzyScore: seed.fuzzyScore,
+      status: seed.status as AirQualityStatus,
+      pm25: seed.pm25,
+      co: seed.co,
+      timestamp: seed.timestamp,
+    }
+  }
+
+  if (isReadingValid && currentFuzzy && device?.id) {
+    lastValidMapRef.current[device.id] = {
       fuzzyScore: currentFuzzy.score,
       status: currentFuzzy.status as AirQualityStatus,
       pm25: Number(sensorReadings.pm25),
       co: Number(sensorReadings.co),
       timestamp: dataTimestamp || null,
     }
-  } else if (!lastValidRef.current && effectiveData && effectiveData.fuzzy_score > 0 && effectiveData.status !== 'Mengumpulkan data') {
-    lastValidRef.current = {
+  } else if (device?.id && !lastValidMapRef.current[device.id] && effectiveData && effectiveData.fuzzy_score > 0 && effectiveData.status !== 'Mengumpulkan data') {
+    lastValidMapRef.current[device.id] = {
       fuzzyScore: effectiveData.fuzzy_score,
       status: effectiveData.status,
       pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
@@ -276,13 +290,15 @@ export default function WeatherHero({
     }
   }
 
+  const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
+
   // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (currentFuzzy?.score ?? lastValidRef.current?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+    ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
     : (effectiveData?.fuzzy_score ?? 0)
 
   const activeStatus = ispuMode === 'realtime'
-    ? ((currentFuzzy?.status as AirQualityStatus) ?? lastValidRef.current?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+    ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
     : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
@@ -422,14 +438,14 @@ export default function WeatherHero({
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
   const effectivePm25 = isReadingValid
     ? Number(sensorReadings.pm25)
-    : (lastValidRef.current?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
 
   const effectiveCo = isReadingValid
     ? Number(sensorReadings.co)
-    : (lastValidRef.current?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
 
-  const effectiveTimestamp = (!isReadingValid && lastValidRef.current?.timestamp)
-    ? lastValidRef.current.timestamp
+  const effectiveTimestamp = (!isReadingValid && currentLastValid?.timestamp)
+    ? currentLastValid.timestamp
     : (timestamp || null)
 
   const formattedTime = formatWibTime(effectiveTimestamp)
