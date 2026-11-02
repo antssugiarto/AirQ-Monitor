@@ -6,16 +6,14 @@ import { IspuMode } from '@/types'
 import { loadInitialAiData } from '@/lib/server/loadInitialAiData'
 import { loadLastValidReadings } from '@/lib/server/loadLastValidReadings'
 
-// Halaman selalu dinamis dan responsif terhadap perubahan data terbaru
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export const metadata = {
   title: 'AirQ Monitor',
-  description: 'Panduan dan rekomendasi mitigasi kualitas udara berdasarkan indeks standar pencemar udara (ISPU).'
+  description: 'Panduan dan rekomendasi mitigasi kualitas udara berdasarkan indeks standar pencemar udara (ISPU).',
 }
 
-// Halaman rekomendasi mitigasi: ambil data awal dari server lalu serahkan ke PublicAppSlider
 export default async function RekomendasiPage() {
   const cookieStore = await cookies()
   const rawProfile = cookieStore.get('airq-profile')?.value

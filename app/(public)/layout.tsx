@@ -1,5 +1,4 @@
-// Layout untuk semua halaman publik (/, /rekomendasi-mitigasi)
-// Tidak ada header/footer global — masing-masing halaman mengatur layoutnya sendiri
+// Masing-masing halaman publik mengatur layoutnya sendiri — tidak ada header/footer global
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }

@@ -6,11 +6,9 @@ import { IspuMode } from '@/types'
 import { loadInitialAiData } from '@/lib/server/loadInitialAiData'
 import { loadLastValidReadings } from '@/lib/server/loadLastValidReadings'
 
-// Halaman selalu dinamis dan responsif terhadap perubahan data terbaru
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-// Halaman utama publik: ambil data awal dari server lalu serahkan ke PublicAppSlider
 export default async function HomePage() {
   const cookieStore = await cookies()
   const rawProfile = cookieStore.get('airq-profile')?.value

@@ -30,8 +30,7 @@ export async function loadInitialAiData(
 ): Promise<InitialAiData> {
   const initialAiData: InitialAiData = {}
 
-  // --- Hitung cache_key Waktu Nyata per perangkat ---
-  // Format: rt_{device_id}_{status}_{score_bucket_10}
+  // Hitung cache_key waktu nyata per perangkat (format: rt_{device_id}_{status}_{bucket})
   const realtimeCacheKeys: string[] = []
   if (recentResults) {
     const seenDevices = new Set<string>()
@@ -48,7 +47,7 @@ export async function loadInitialAiData(
     }
   }
 
-  // --- Muat cache dari DB (Regulasi + Waktu Nyata) secara paralel ---
+  // Muat cache dari DB (regulasi dan waktu nyata) secara paralel
   try {
     let selectFields = 'result_id, ai_narrative, recommendations, protocols'
     let rtSelectFields = 'cache_key, ai_narrative, recommendations, protocols'
@@ -68,7 +67,7 @@ export async function loadInitialAiData(
         : Promise.resolve({ data: [], error: null }),
     ])
 
-    // Fallback query tanpa 'protocols' jika kolom belum dibuat di DB Supabase
+    // Fallback jika kolom protocols belum tersedia di skema DB
     if (regErr?.code === '42703' || rtErr?.code === '42703') {
       const fallbackRes = await Promise.all([
         supabase
@@ -88,7 +87,7 @@ export async function loadInitialAiData(
       realtimeCaches = fallbackRes[1].data as any
     }
 
-    // --- Petakan cache Regulasi: by result_id dan device_id ---
+    // Petakan cache regulasi berdasarkan result_id dan device_id
     if (regulatoryCaches) {
       for (const c of regulatoryCaches as any[]) {
         if (c.result_id && !initialAiData[c.result_id] && c.recommendations) {
@@ -99,7 +98,6 @@ export async function loadInitialAiData(
           }
         }
       }
-      // Petakan juga ke device_id dari hasil sensor terbaru
       if (recentResults) {
         for (const r of recentResults) {
           if (r.device_id && initialAiData[r.id] && !initialAiData[r.device_id]) {
@@ -109,7 +107,7 @@ export async function loadInitialAiData(
       }
     }
 
-    // --- Petakan cache Waktu Nyata: by cache_key (rt_...) ---
+    // Petakan cache waktu nyata berdasarkan cache_key
     if (realtimeCaches) {
       for (const c of realtimeCaches as any[]) {
         if (c.cache_key && !initialAiData[c.cache_key] && c.recommendations) {

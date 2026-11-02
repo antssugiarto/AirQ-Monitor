@@ -68,7 +68,6 @@ export default function AdminDashboardClient({
   useEffect(() => {
     const channel = supabase
       .channel('admin-dashboard-realtime')
-      // 1. Perubahan data perangkat (INSERT, UPDATE, DELETE)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'devices' },
@@ -92,7 +91,6 @@ export default function AdminDashboardClient({
           }
         }
       )
-      // 2. Notifikasi baru (INSERT)
       .on(
         'postgres_changes',
         {
@@ -150,7 +148,6 @@ export default function AdminDashboardClient({
     }
   }, [supabase])
 
-  // Hitung jumlah realtime dari daftar perangkat
   const activeCount = devices.filter(d => getDeviceStatus(d) === 'Aktif').length
   const problemCount = devices.filter(d => getDeviceStatus(d) === 'Bermasalah').length
 
@@ -163,7 +160,6 @@ export default function AdminDashboardClient({
 
   return (
     <>
-      {/* Statistik — editorial info row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-y-8 mb-10 border-b border-[#E5E2DC] pb-8">
         {stats.map((s, i) => (
           <div
@@ -186,9 +182,7 @@ export default function AdminDashboardClient({
         ))}
       </div>
 
-      {/* Panel dua kolom */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
-        {/* Notifikasi Belum Dibaca */}
         <div className="md:col-span-3 border border-[#E5E2DC]">
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5E2DC]">
             <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">
@@ -204,7 +198,6 @@ export default function AdminDashboardClient({
           <UnreadNotifWidget notifications={notifications} />
         </div>
 
-        {/* Status Perangkat */}
         <div className="md:col-span-2 border border-[#E5E2DC]">
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5E2DC]">
             <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">

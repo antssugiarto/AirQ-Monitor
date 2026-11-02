@@ -20,7 +20,7 @@ type DeviceOption = {
 
 type LogEntry = { time: string; message: string; isError?: boolean }
 
-async function parseSafeJson(res: Response) {
+const parseSafeJson = async (res: Response) => {
   try {
     const text = await res.text()
     return JSON.parse(text)
@@ -125,7 +125,7 @@ export default function SimulatorPage() {
           device_id: deviceId,
           pm25: pm25SensorOn ? pm25 : 20,
           co: coSensorOn ? co : 2500,
-        })
+        }),
       })
       const data = await parseSafeJson(res)
 
@@ -215,7 +215,7 @@ export default function SimulatorPage() {
             device_id: deviceId,
             device_status: 'Nonaktif',
             device_active: false,
-          })
+          }),
         })
         const data = await parseSafeJson(res)
 
@@ -244,7 +244,7 @@ export default function SimulatorPage() {
           co: actualCo,
           force_recalculate: forceRecalculate,
           ignore_24h_constraint: forceRecalculate,
-        })
+        }),
       })
       const data = await parseSafeJson(res)
 
@@ -298,7 +298,7 @@ export default function SimulatorPage() {
             co: actualCo,
             force_recalculate: forceRecalculate,
             ignore_24h_constraint: forceRecalculate,
-          })
+          }),
         })
         const data = await parseSafeJson(res)
         if (res.ok && data?.data?.result) {
@@ -327,8 +327,7 @@ export default function SimulatorPage() {
   return (
     <div className="min-h-screen bg-[#F7F5F2] text-[#2A2A2A] font-sans">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
-        
-        {/* Navigasi kembali & Header */}
+
         <div className="mb-8 border-b border-[#E5E2DC] pb-6">
           <Link
             href="/"
@@ -353,11 +352,9 @@ export default function SimulatorPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* Kolom Kiri: Kontrol & Skenario Notifikasi (7 cols) */}
+
           <div className="lg:col-span-7 space-y-6">
 
-            {/* Panel Kontrol Perangkat & Sensor */}
             <Card className="bg-white border-[#E5E2DC] shadow-sm rounded-md overflow-hidden">
               <CardHeader className="bg-[#FAF8F5] border-b border-[#E5E2DC] px-5 py-4">
                 <CardTitle className="text-sm font-semibold text-[#2A2A2A]">
@@ -368,8 +365,7 @@ export default function SimulatorPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-5 space-y-5">
-                
-                {/* Pilihan Perangkat */}
+
                 <div className="space-y-1.5">
                   <Label className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">
                     Perangkat
@@ -406,14 +402,12 @@ export default function SimulatorPage() {
                   )}
                 </div>
 
-                {/* Kondisi Operasional */}
                 {deviceId && (
                   <div className="p-3.5 bg-[#FAF8F5] rounded-sm border border-[#E5E2DC] space-y-3">
                     <p className="font-mono text-[10px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">
                       Status Operasional
                     </p>
 
-                    {/* Perangkat On / Off */}
                     <div className="flex items-center justify-between text-xs pb-2 border-b border-[#E5E2DC]">
                       <span className="font-medium text-[#2A2A2A]">Daya Perangkat</span>
                       <div className="flex items-center gap-3">
@@ -451,7 +445,6 @@ export default function SimulatorPage() {
                       </div>
                     </div>
 
-                    {/* Sensor PM2.5 On / Off */}
                     <div className={`flex items-center justify-between text-xs pb-2 border-b border-[#E5E2DC] transition-opacity ${!deviceOn ? 'opacity-40 pointer-events-none' : ''}`}>
                       <span className="font-medium text-[#2A2A2A]">Sensor PM2.5</span>
                       <div className="flex items-center gap-3">
@@ -490,7 +483,6 @@ export default function SimulatorPage() {
                       </div>
                     </div>
 
-                    {/* Sensor CO On / Off */}
                     <div className={`flex items-center justify-between text-xs transition-opacity ${!deviceOn ? 'opacity-40 pointer-events-none' : ''}`}>
                       <span className="font-medium text-[#2A2A2A]">Sensor CO</span>
                       <div className="flex items-center gap-3">
@@ -532,7 +524,6 @@ export default function SimulatorPage() {
                   </div>
                 )}
 
-                {/* Bypass Siklus 1 Jam */}
                 <div className={`flex items-center justify-between gap-3 p-3 bg-[#FAF8F5] rounded-sm border border-[#E5E2DC] transition-opacity ${!deviceOn ? 'opacity-40 pointer-events-none' : ''}`}>
                   <div>
                     <Label htmlFor="bypass-switch" className="text-xs font-medium text-[#2A2A2A] cursor-pointer">
@@ -550,7 +541,6 @@ export default function SimulatorPage() {
                   />
                 </div>
 
-                {/* Slider PM2.5 */}
                 <div className={`space-y-2.5 transition-opacity ${!deviceOn || !pm25SensorOn ? 'opacity-40' : ''}`}>
                   <div className="flex justify-between items-center text-xs">
                     <Label className="text-xs font-medium text-[#2A2A2A]">PM2.5 (µg/m³)</Label>
@@ -570,7 +560,6 @@ export default function SimulatorPage() {
                   />
                 </div>
 
-                {/* Slider CO */}
                 <div className={`space-y-2.5 transition-opacity ${!deviceOn || !coSensorOn ? 'opacity-40' : ''}`}>
                   <div className="flex justify-between items-center text-xs">
                     <Label className="text-xs font-medium text-[#2A2A2A]">CO (µg/m³)</Label>
@@ -590,7 +579,6 @@ export default function SimulatorPage() {
                   />
                 </div>
 
-                {/* Aksi Kirim & Auto */}
                 <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#E5E2DC]">
                   <div className={`flex items-center space-x-2.5 bg-[#FAF8F5] px-3 py-1.5 rounded-sm border border-[#E5E2DC] ${!deviceOn ? 'opacity-40 pointer-events-none' : ''}`}>
                     <Switch
@@ -628,7 +616,6 @@ export default function SimulatorPage() {
               </CardContent>
             </Card>
 
-            {/* Panel Uji Coba Web Push Publik */}
             <Card className="bg-white border-[#E5E2DC] shadow-sm rounded-md overflow-hidden">
               <CardHeader className="bg-[#FAF8F5] border-b border-[#E5E2DC] px-5 py-4">
                 <div className="flex items-center justify-between gap-4">
@@ -668,8 +655,7 @@ export default function SimulatorPage() {
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
-                
-                {/* Skenario Uji Notifikasi */}
+
                 <div className="space-y-2">
                   <p className="font-mono text-[11px] font-medium tracking-[0.15em] text-[#8C8C8C] uppercase">
                     Skenario Transisi Status
@@ -725,7 +711,6 @@ export default function SimulatorPage() {
 
           </div>
 
-          {/* Kolom Kanan: Log Transmisi & API (5 cols) */}
           <div className="lg:col-span-5 lg:sticky lg:top-8">
             <Card className="bg-white border-[#E5E2DC] shadow-sm rounded-md overflow-hidden flex flex-col">
               <CardHeader className="bg-[#FAF8F5] border-b border-[#E5E2DC] px-5 py-4 flex flex-row items-center justify-between">

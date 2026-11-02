@@ -21,9 +21,8 @@ const SEVERITY_TO_OUTPUT: Record<number, IspuCategory> = {
 export const PM25_LABELS: IspuCategory[] = ['Baik', 'Sedang', 'Tidak Sehat', 'Sangat Tidak Sehat', 'Berbahaya']
 export const CO_LABELS: IspuCategory[]   = ['Baik', 'Sedang', 'Tidak Sehat', 'Sangat Tidak Sehat', 'Berbahaya']
 
-// Basis Aturan Mamdani 5x5 = 25 Rules
-// Berdasarkan prinsip Parameter Pencemar Kritis Permen LHK P.14/2020:
-// Output = max(tingkat PM2.5, tingkat CO)
+// Basis Aturan Mamdani 5×5 = 25 Rules
+// Output = max(tingkat PM2.5, tingkat CO) — berdasarkan prinsip Pencemar Kritis Permen LHK P.14/2020
 export const rules: FuzzyRule[] = []
 let ruleId = 1
 
@@ -38,5 +37,3 @@ for (const pm of PM25_LABELS) {
     })
   }
 }
-
-

@@ -434,7 +434,6 @@ export default function PublicAppSlider({
 
   return (
     <div className="w-full min-h-screen relative overflow-x-hidden bg-[#F7F5F2]">
-      {/* Beranda Utama */}
       {view === 'home' && (
         <div className="w-full min-h-screen">
           <DashboardClient
@@ -457,7 +456,6 @@ export default function PublicAppSlider({
         </div>
       )}
 
-      {/* Rekomendasi Mitigasi */}
       {view === 'rekomendasi' && (
         <div className="w-full min-h-screen bg-[#F7F5F2]">
           <RekomendasiMitigasiClient

@@ -393,20 +393,20 @@ export async function generateAiRecommendation(
     console.error('[AI Service] Error pengecekan cache, melanjutkan ke provider:', err)
   }
 
-  // 3. Provider Utama: Google Gemini
+  // 4. Provider Utama: Google Gemini
   let aiResult: ParsedAiResponse | null = null
   let providerUsed: AiProviderName = 'gemini'
 
   aiResult = await callGemini(input)
 
-  // 4. Provider Sekunder: Groq (Fallback jika Gemini limit/gagal)
+  // 5. Provider Sekunder: Groq (Fallback jika Gemini limit/gagal)
   if (!aiResult || !isValidAiOutput(input.status, aiResult)) {
     if (aiResult) console.warn('[AI Service] Narasi Gemini gagal validasi, mencoba Groq...')
     aiResult = await callGroq(input)
     providerUsed = 'groq'
   }
 
-  // 5. Jika kedua provider AI berhasil menghasilkan output valid
+  // 6. Jika provider AI berhasil menghasilkan output valid
   if (aiResult && isValidAiOutput(input.status, aiResult)) {
     // Gabungkan rekomendasi per profil dengan fallback default jika ada profil kosong
     const finalRecs: Record<Profile, string[]> = {
@@ -454,7 +454,7 @@ export async function generateAiRecommendation(
     }
   }
 
-  // 6. Fallback Akhir: Aturan Deterministik Permen LHK No. 14/2020 (tidak disimpan ke cache agar AI tetap bisa generate saat online)
+  // 7. Fallback Akhir: Aturan Deterministik Permen LHK No. 14/2020 (tidak disimpan ke cache agar AI tetap bisa generate saat online)
   const fallbackNarrative = getPermenLhkFallbackNarrative(input.status)
 
   return {

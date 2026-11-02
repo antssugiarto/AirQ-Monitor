@@ -312,7 +312,6 @@ export default function DashboardClient({
   if (liveDevices.length === 0) {
     return (
       <div className="w-full bg-[#F7F5F2] min-h-screen flex flex-col relative overflow-hidden font-sans">
-        {/* Background Overlay */}
         <div className="absolute inset-0 pointer-events-none select-none z-0">
           <div
             className="absolute right-0 bottom-0 w-full h-[90%] md:w-[85%] bg-no-repeat bg-cover bg-[right_bottom]"
@@ -323,7 +322,6 @@ export default function DashboardClient({
           <div className="absolute inset-0 bg-gradient-to-r from-[#F7F5F2] from-[12%] via-[#F7F5F2]/50 via-[50%] to-transparent" />
         </div>
 
-        {/* Empty State Content */}
         <div className="relative z-10 flex-1 max-w-[1280px] w-full mx-auto px-6 lg:px-10 flex flex-col justify-center items-start">
           <h1 className="text-[28px] md:text-[40px] lg:text-[48px] font-bold text-[#2A2A2A] leading-[1.15] tracking-tight max-w-2xl animate-fade-up" style={{ animationDelay: '100ms' }}>
             Data pemantauan belum tersedia.
@@ -338,8 +336,6 @@ export default function DashboardClient({
 
   return (
     <div className="w-full bg-[#F7F5F2] min-h-screen font-sans text-[#2A2A2A]">
-
-      {/* Hero section */}
       <WeatherHero
         data={mainData}
         location={mainLocation}
@@ -362,10 +358,7 @@ export default function DashboardClient({
         }
       />
 
-      {/* Konten pemantauan peta dan tren */}
       <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
-
-        {/* Peta Pemantauan */}
         <section id="heatmap" className="h-[100dvh] py-8 md:py-10 lg:py-12 flex flex-col border-t border-[#E5E2DC]">
           <AnimateInView className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 shrink-0">
             <div>
@@ -381,7 +374,6 @@ export default function DashboardClient({
             </p>
           </AnimateInView>
 
-          {/* Map — full width, flex-1 untuk mengambil sisa ruang dalam 100vh */}
           <AnimateInView 
             className="w-full flex-1 min-h-0 border border-[#E5E2DC] overflow-hidden relative"
             style={{ borderRadius: '6px' }}
@@ -395,11 +387,9 @@ export default function DashboardClient({
               activeDeviceId={mainDeviceId}
               ispuMode={currentIspuMode}
             />
-
           </AnimateInView>
         </section>
 
-        {/* Tren Kualitas Udara */}
         {mainDevice && (
           <section className="py-12 md:py-16 lg:py-20 border-t border-[#E5E2DC]">
             <AnimateInView>
@@ -412,10 +402,8 @@ export default function DashboardClient({
             </AnimateInView>
           </section>
         )}
-
       </div>
 
-      {/* Footer */}
       <div className="border-t border-[#E5E2DC] bg-[#F0EDE8]">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-6 flex items-center justify-center relative">
           <span className="font-mono text-[11px] font-medium tracking-widest text-[#8C8C8C] uppercase">
@@ -438,9 +426,7 @@ export default function DashboardClient({
         </div>
       </div>
 
-      {/* Floating Back to Top Button */}
       <BackToTopButton heroId="hero-section" />
-
     </div>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
@@ -143,7 +143,7 @@ export default function WeatherHero({
     }
     return map
   })
-  // Ref untuk kunci yang sudah pernah di-fetch — mencegah fetch ulang kondisi yang sama
+  // Mencegah fetch ulang untuk kondisi yang sudah pernah di-fetch
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -244,7 +244,6 @@ export default function WeatherHero({
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
-  // Selama sensor normal dan valid, evaluasi waktu nyata berjalan lancar.
   const currentFuzzy = useMemo(() => {
     if (!isReadingValid) return null
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
@@ -384,7 +383,7 @@ export default function WeatherHero({
         if (activeTab) {
           setIndicatorStyle({
             left: activeTab.offsetLeft,
-            width: activeTab.offsetWidth - 16
+            width: activeTab.offsetWidth - 16,
           })
         }
       }
@@ -409,7 +408,7 @@ export default function WeatherHero({
     }
   }
 
-  // Tampilan loading skeleton hanya jika data perangkat atau lokasi belum siap sama sekali
+  // Loading skeleton hanya jika data perangkat atau lokasi belum siap sama sekali
   if (!effectiveData || !effectiveLocation) {
     return (
       <div className="w-full bg-[#F7F5F2]">
@@ -427,7 +426,7 @@ export default function WeatherHero({
     )
   }
 
-  // Pilih sumber rekomendasi: gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
+  // Gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
   const activeAiRecs = aiDataCache[conditionKey] ?? regulatoryAiRecs ?? null
   const recs = (activeAiRecs && activeAiRecs[profile])
     ? activeAiRecs[profile]
@@ -452,7 +451,7 @@ export default function WeatherHero({
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
 
-  // State transisi halus untuk Nilai & Status ISPU
+  // Transisi halus untuk nilai & status ISPU
   const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
@@ -475,7 +474,7 @@ export default function WeatherHero({
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
-  // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
+  // Transisi halus untuk parameter polutan (PM2.5 & CO)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
   const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
@@ -507,7 +506,7 @@ export default function WeatherHero({
 
       {/* Background Image & Overlays */}
       <div className="absolute inset-0 pointer-events-none select-none z-0">
-        {/* Base: foto kota, ditempatkan di kanan-bawah, tidak terlalu faded */}
+        {/* Foto kota, ditempatkan di kanan-bawah */}
         <div
           className="absolute right-0 bottom-0 w-full h-[90%] md:w-[85%] bg-no-repeat bg-cover bg-[right_bottom]"
           style={{
@@ -515,15 +514,15 @@ export default function WeatherHero({
             opacity: 0.55,
           }}
         />
-        {/* Tonal overlay tipis warm-gray di seluruh foto untuk menurunkan saturasi */}
+        {/* Tonal overlay warm-gray untuk menurunkan saturasi */}
         <div className="absolute inset-0 bg-[#F0EDE8]/30" />
         {/* Fade vertikal: atas tetap solid agar topbar selalu bersih */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F5F2] from-[8%] via-[#F7F5F2]/40 via-[40%] to-transparent" />
         {/* Fade horizontal: kiri ke tengah — memberi ruang bersih untuk teks ISPU */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#F7F5F2] from-[12%] via-[#F7F5F2]/50 via-[50%] to-transparent" />
-        {/* Area perlindungan kontras teks kiri-atas (ISPU + judul) — lebih halus dari sebelumnya */}
+        {/* Area perlindungan kontras teks kiri-atas (ISPU + judul) */}
         <div className="absolute top-0 left-0 w-[55%] h-full bg-gradient-to-r from-[#F7F5F2]/80 via-[#F7F5F2]/20 to-transparent" />
-        {/* Tonal vignette tipis di semua sisi agar terasa atmospheric, bukan crop keras */}
+        {/* Tonal vignette tipis di semua sisi agar terasa atmospheric */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_50%,_#E8E5E0/20_100%)]" />
       </div>
 
@@ -554,11 +553,9 @@ export default function WeatherHero({
               </h1>
             </div>
 
-            {/* Mobile: ISPU + Polutan berdampingan (row) */}
-            {/* Tablet/Desktop: ISPU vertikal, polutan di bawah */}
             <div className="animate-count-up" style={{ animationDelay: '160ms' }}>
 
-              {/* Status perangkat & waktu di atas ISPU untuk SEMUA mode (mobile, tablet, desktop) */}
+              {/* Status perangkat & waktu di atas ISPU */}
               {(isAbnormal || formattedTime) && (
                 <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap">
                   {isAbnormal ? (
@@ -639,7 +636,7 @@ export default function WeatherHero({
               <div className={`hidden md:flex flex-col gap-2.5 sm:gap-3 md:gap-3.5 transition-all duration-200 ease-out ${
                 isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>
-                {/* Header ISPU + Mode Switcher Tabs */}
+                {/* Header ISPU + Mode Switcher */}
                 <div className="flex flex-col gap-2 sm:gap-3">
                   <div className="flex items-center gap-2 whitespace-nowrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
@@ -710,9 +707,8 @@ export default function WeatherHero({
                   Rekomendasi Mitigasi
                 </p>
 
-                {/* Unified profile selector — all sizes, flex-wrap */}
+                {/* Profile selector — sliding indicator */}
                 <div className="flex items-end gap-0 flex-wrap relative" ref={tabsRef}>
-                  {/* Sliding active indicator — always at bottom-0 of container */}
                   <div
                     className={`absolute bottom-0 h-[1px] bg-[#2A2A2A] transition-all duration-300 ease-out z-10 ${!isClient ? 'opacity-0' : 'opacity-100'}`}
                     style={{ left: `${indicatorStyle.left}px`, width: `${indicatorStyle.width}px` }}
@@ -746,7 +742,6 @@ export default function WeatherHero({
               <div className="animate-fade-up" style={{ animationDelay: '380ms' }}>
                 <SmoothHeight>
                   {isFetchingRecs ? (
-                    // Informasi saat AI sedang menyiapkan rekomendasi
                     <div key="loading" className="py-2 animate-fade-subtle">
                       <p className="text-[13px] md:text-[14px] text-[#8C8C8C] font-normal leading-relaxed">
                         Sistem sedang membuatkan rekomendasi mitigasi berdasarkan kondisi saat ini.
@@ -785,7 +780,7 @@ export default function WeatherHero({
                 </SmoothHeight>
               </div>
 
-              {/* Link */}
+              {/* Link ke halaman lengkap */}
               <div className="animate-fade-up w-fit pt-1 sm:pt-0" style={{ animationDelay: '460ms' }}>
                 <Link
                   href="/rekomendasi-mitigasi"

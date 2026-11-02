@@ -17,7 +17,6 @@ export function calculateTrapezoid(x: number, [a, b, c, d]: [number, number, num
   return c === d ? 1 : 0
 }
 
-// Menghitung derajat keanggotaan berdasarkan tipe fungsi yang dipilih
 export function getMembershipDegree(x: number, mf: MembershipFunction): number {
   switch (mf.type) {
     case 'triangle':  return calculateTriangle(x, mf.params)

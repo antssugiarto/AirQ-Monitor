@@ -68,8 +68,8 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     }
   }
 
-  // 4. Perhitungan Nilai ISPU Resmi Permen LHK No. P.14/2020 (Lampiran I Persamaan 1)
-  // Menghasilkan nilai kontinu, proporsional, dan sah regulasi (0 - 500)
+  // 4. Nilai ISPU resmi Permen LHK No. P.14/2020 (Lampiran I Persamaan 1)
+  // Menghasilkan nilai kontinu, proporsional, dan sah regulasi (0–500)
   const ispuOfficial = calculateMasterISPU(pm25, co)
   const score = ispuOfficial.masterIspu
   const status = ispuOfficial.category as IspuCategory
