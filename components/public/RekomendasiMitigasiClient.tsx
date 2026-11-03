@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
+import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus, RealtimeSensorPayload } from '@/types'
+import { createClient } from '@/lib/supabase/client'
 import { evaluateAirQuality } from '@/lib/fuzzy'
 import { getStatusColorHex } from '@/lib/utils/colors'
 import { getDeviceOperationalStatus } from '@/lib/utils/deviceStatus'
@@ -60,26 +61,37 @@ export default function RekomendasiMitigasiClient({
     return initialProfile
   })
   const [isInitialEntranceDone, setIsInitialEntranceDone] = useState(false)
+  const [liveDevices, setLiveDevices] = useState<Device[]>(devices)
+  const [liveResults, setLiveResults] = useState<AirQualityResultWithReading[]>(latestResults)
+
+  useEffect(() => {
+    setLiveDevices(devices)
+  }, [devices])
+
+  useEffect(() => {
+    setLiveResults(latestResults)
+  }, [latestResults])
+
   const [internalActiveId, setInternalActiveId] = useState<string | null>(devices.length > 0 ? devices[0].id : null)
   const currentActiveId = propsActiveDeviceId !== undefined ? propsActiveDeviceId : internalActiveId
 
   const latestDataMap = useMemo(() => {
     const map = new Map<string, AirQualityResultWithReading>()
-    latestResults.forEach(r => { if (!map.has(r.device_id)) map.set(r.device_id, r) })
+    liveResults.forEach(r => { if (!map.has(r.device_id)) map.set(r.device_id, r) })
     return map
-  }, [latestResults])
+  }, [liveResults])
 
   const effectiveActiveDeviceId = useMemo(() => {
     if (currentActiveId && latestDataMap.has(currentActiveId)) {
       return currentActiveId
     }
-    const devWithData = devices.find(d => latestDataMap.has(d.id))
+    const devWithData = liveDevices.find(d => latestDataMap.has(d.id))
     if (devWithData) return devWithData.id
-    if (latestResults.length > 0 && latestResults[0]?.device_id) {
-      return latestResults[0].device_id
+    if (liveResults.length > 0 && liveResults[0]?.device_id) {
+      return liveResults[0].device_id
     }
-    return currentActiveId || (devices[0]?.id ?? null)
-  }, [currentActiveId, latestDataMap, devices, latestResults])
+    return currentActiveId || (liveDevices[0]?.id ?? null)
+  }, [currentActiveId, latestDataMap, liveDevices, liveResults])
 
   useEffect(() => {
     if (effectiveActiveDeviceId && effectiveActiveDeviceId !== currentActiveId && (!currentActiveId || !latestDataMap.has(currentActiveId))) {
@@ -90,6 +102,58 @@ export default function RekomendasiMitigasiClient({
       }
     }
   }, [effectiveActiveDeviceId, currentActiveId, latestDataMap, propsOnDeviceChange])
+
+  const supabase = useMemo(() => createClient(), [])
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('dashboard:realtime')
+      .on('broadcast', { event: 'sensor_update' }, ({ payload }: { payload: RealtimeSensorPayload }) => {
+        if (!payload?.deviceId) return
+        const nowIso = new Date().toISOString()
+        setLiveDevices(prev => prev.map(d => {
+          if (d.id === payload.deviceId) {
+            return {
+              ...d,
+              is_active: payload.status === 'Nonaktif' ? false : true,
+              last_seen_at: nowIso,
+              sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
+              sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
+            }
+          }
+          return d
+        }))
+
+        if (payload.result) {
+          setLiveResults(prev => {
+            const existingIdx = prev.findIndex(item => item.device_id === payload.deviceId)
+            if (existingIdx === -1) {
+              const newItem = {
+                ...payload.result,
+                device_id: payload.deviceId,
+                sensor_readings: payload.reading || payload.result?.sensor_readings,
+              } as AirQualityResultWithReading
+              return [newItem, ...prev].slice(0, 100)
+            }
+            return prev.map((item, idx) => {
+              if (idx === existingIdx) {
+                return {
+                  ...item,
+                  ...payload.result,
+                  sensor_readings: payload.reading || item.sensor_readings || payload.result?.sensor_readings,
+                }
+              }
+              return item
+            })
+          })
+        }
+      })
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [supabase])
 
   const activeDeviceId = effectiveActiveDeviceId || currentActiveId
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 })
@@ -229,7 +293,7 @@ export default function RekomendasiMitigasiClient({
     }
   }, [propsIspuMode])
 
-  const activeDevice   = devices.find(d => d.id === activeDeviceId) ?? (devices[0] ?? null)
+  const activeDevice   = liveDevices.find(d => d.id === activeDeviceId) ?? (liveDevices[0] ?? null)
   const fallbackLocation: Location | null = activeDevice ? {
     id: activeDevice.location_id || activeDevice.id,
     name: activeDevice.name,
@@ -501,7 +565,7 @@ export default function RekomendasiMitigasiClient({
 
   // Pre-fetch data AI untuk semua titik pantau agar transisi lokasi langsung mulus
   useEffect(() => {
-    devices.forEach(d => {
+    liveDevices.forEach(d => {
       const data = latestDataMap.get(d.id)
       if (data?.id && !aiDataCache[d.id] && data.status !== 'Mengumpulkan data') {
         const p = new URLSearchParams()
@@ -529,7 +593,7 @@ export default function RekomendasiMitigasiClient({
           .catch(() => {})
       }
     })
-  }, [devices, latestDataMap, aiDataCache])
+  }, [liveDevices, latestDataMap, aiDataCache])
 
 
   const currentProfileLabel = useMemo(() => {
@@ -544,7 +608,7 @@ export default function RekomendasiMitigasiClient({
     return getAdaptiveProtocols(status, profile)
   }, [activeAiData?.protocols, status, profile])
   // Tampilan ketika perangkat belum didaftarkan sama sekali
-  if (devices.length === 0) {
+  if (liveDevices.length === 0) {
     return (
       <div className="w-full min-h-screen bg-[#F7F5F2] font-sans text-[#2A2A2A] flex flex-col">
         {/* Top Area (Header) */}
@@ -747,7 +811,7 @@ export default function RekomendasiMitigasiClient({
                   <p className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase mb-1">
                     Titik Pemantauan
                   </p>
-                  {devices.length > 1 ? (
+                  {liveDevices.length > 1 ? (
                     <>
                       <button
                         type="button"
@@ -770,10 +834,10 @@ export default function RekomendasiMitigasiClient({
                       {isLocOpen && (
                         <div
                           className={`absolute left-0 top-full mt-2 min-w-[220px] w-max max-w-[340px] bg-[#F7F5F2] border border-[#DCD9D4] shadow-[0_6px_20px_rgba(0,0,0,0.08)] z-50 py-1 origin-top-left animate-fade-in ${
-                            devices.length > 5 ? 'max-h-[210px] overflow-y-auto' : ''
+                            liveDevices.length > 5 ? 'max-h-[210px] overflow-y-auto' : ''
                           }`}
                         >
-                          {devices.map(d => {
+                          {liveDevices.map(d => {
                             const loc = locations.find(l => l.id === d.location_id)
                             const isSelected = d.id === activeDeviceId
                             const locName = loc?.name || d.name || d.id

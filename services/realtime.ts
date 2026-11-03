@@ -5,29 +5,42 @@ export type { RealtimeSensorPayload }
 
 // Kirim event broadcast realtime ke channel WebSocket 'dashboard:realtime'
 export async function broadcastSensorUpdate(payload: RealtimeSensorPayload): Promise<void> {
-  try {
-    const supabase = createAdminClient()
-    const channel = supabase.channel('dashboard:realtime')
+  return new Promise((resolve) => {
+    try {
+      const supabase = createAdminClient()
+      const channel = supabase.channel('dashboard:realtime')
 
-    channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') {
-        channel
-          .send({
-            type: 'broadcast',
-            event: 'sensor_update',
-            payload,
-          })
-          .catch((err) => {
+      const timeout = setTimeout(() => {
+        supabase.removeChannel(channel)
+        resolve()
+      }, 1500)
+
+      channel.subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          try {
+            await channel.send({
+              type: 'broadcast',
+              event: 'sensor_update',
+              payload,
+            })
+          } catch (err) {
             console.error('[realtime] Broadcast send error:', err)
-          })
-          .finally(() => {
+          } finally {
+            clearTimeout(timeout)
             setTimeout(() => {
               supabase.removeChannel(channel)
-            }, 1200)
-          })
-      }
-    })
-  } catch (err) {
-    console.error('[realtime] broadcastSensorUpdate failed:', err)
-  }
+              resolve()
+            }, 50)
+          }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          clearTimeout(timeout)
+          supabase.removeChannel(channel)
+          resolve()
+        }
+      })
+    } catch (err) {
+      console.error('[realtime] broadcastSensorUpdate failed:', err)
+      resolve()
+    }
+  })
 }

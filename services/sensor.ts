@@ -215,6 +215,12 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
   const shouldNotify = forceNotify || !wasAlreadyOffline
 
   if (shouldNotify) {
+    const lastSeenTime = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0
+    const offlineDurationMs = Date.now() - lastSeenTime
+    if (offlineDurationMs > 60 * 1000 && !forceNotify) {
+      return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: false }
+    }
+
     // Beri jeda 2 detik untuk memastikan paket data tidak sedang dalam transit HTTP
     await new Promise(resolve => setTimeout(resolve, 2000))
 
@@ -322,7 +328,7 @@ export async function processSensorData(params: SensorInput) {
     } : null
 
     // Broadcast pembaruan ke klien segera agar UI merespons seketika
-    broadcastSensorUpdate({
+    await broadcastSensorUpdate({
       deviceId: device.id,
       reading: lastNormalReading,
       result: effectiveRegulatoryResult,
@@ -474,7 +480,7 @@ export async function processSensorData(params: SensorInput) {
   }
 
   // Broadcast seketika ke UI tanpa terhalang antrean email/telegram
-  broadcastSensorUpdate({
+  await broadcastSensorUpdate({
     deviceId: device.id,
     reading,
     result,

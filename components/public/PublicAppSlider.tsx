@@ -185,7 +185,7 @@ export default function PublicAppSlider({
       return currentHasData ? curr : deviceId
     })
 
-    const readingTime = reading?.created_at || new Date().toISOString()
+    const nowIso = new Date().toISOString()
     setLiveDevices(prev => {
       if (!prev.some(d => d.id === deviceId)) {
         supabase.from('devices').select('*').order('name').then(({ data }) => {
@@ -198,7 +198,7 @@ export default function PublicAppSlider({
           return {
             ...d,
             is_active: payloadStatus === 'Nonaktif' ? false : true,
-            last_seen_at: readingTime,
+            last_seen_at: nowIso,
             sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
             sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
           }

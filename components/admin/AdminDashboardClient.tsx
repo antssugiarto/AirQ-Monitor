@@ -143,8 +143,31 @@ export default function AdminDashboardClient({
       )
       .subscribe()
 
+    const broadcastChannel = supabase
+      .channel('dashboard:realtime')
+      .on('broadcast', { event: 'sensor_update' }, ({ payload }) => {
+        if (!payload?.deviceId) return
+        const nowIso = new Date().toISOString()
+        setDevices(prev =>
+          prev.map(d => {
+            if (d.id === payload.deviceId) {
+              return {
+                ...d,
+                is_active: payload.status === 'Nonaktif' ? false : true,
+                sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
+                sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
+                last_seen_at: nowIso,
+              }
+            }
+            return d
+          })
+        )
+      })
+      .subscribe()
+
     return () => {
       supabase.removeChannel(channel)
+      supabase.removeChannel(broadcastChannel)
     }
   }, [supabase])
 

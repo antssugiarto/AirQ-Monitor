@@ -19,7 +19,7 @@ interface Props {
   liveReadings?: SensorReading[]
   activeDeviceId?: string | null
   onDeviceChange?: (deviceId: string) => void
-  onSensorUpdate?: (deviceId: string, reading?: SensorReading | null, result?: Partial<AirQualityResultWithReading> | null) => void
+  onSensorUpdate?: (deviceId: string, reading?: SensorReading | null, result?: Partial<AirQualityResultWithReading> | null, payloadStatus?: string) => void
   initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]> }>
   initialProfile?: Profile
   initialPushSubscribed?: boolean
@@ -159,7 +159,7 @@ export default function DashboardClient({
     payloadStatus?: string
   ) => {
     if (propsOnSensorUpdate) {
-      propsOnSensorUpdate(deviceId, reading, result)
+      propsOnSensorUpdate(deviceId, reading, result, payloadStatus)
       return
     }
     if (!deviceId) return
@@ -171,13 +171,13 @@ export default function DashboardClient({
       })
     }
 
-    const readingTime = reading?.created_at || new Date().toISOString()
+    const nowIso = new Date().toISOString()
     setInternalDevices(prev => prev.map(d => {
       if (d.id === deviceId) {
         return {
           ...d,
           is_active: payloadStatus === 'Nonaktif' ? false : true,
-          last_seen_at: readingTime,
+          last_seen_at: nowIso,
           sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
           sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
         }
