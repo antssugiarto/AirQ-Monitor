@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
+import { Lock, LockOpen } from 'lucide-react'
 import { AirQualityResultWithReading, SensorReading, AirQualityStatus, IspuMode } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
 import { useIsClient } from '@/lib/utils'
@@ -54,6 +55,9 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
 
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 })
   const [indicatorTabStyle, setIndicatorTabStyle] = useState({ left: 0, width: 0 })
+  const [isLocked, setIsLocked] = useState(true)
+  const zoomRangeRef = useRef<{ start: number; end: number } | null>(null)
+  const echartsInstanceRef = useRef<any>(null)
   const isClient = useIsClient()
   const timeframeTabsRef = useRef<HTMLDivElement>(null)
   const paramTabsRef = useRef<HTMLDivElement>(null)
@@ -87,12 +91,32 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   const handleTabChange = (tab: typeof TABS[number]) => {
     if (tab === activeTab) return
     setActiveTab(tab)
+    setIsLocked(true)
+    zoomRangeRef.current = null
     if (tab === 'ISPU') {
       setTimeframe(ispuMode === 'realtime' ? '5s' : '1h')
     } else {
       setTimeframe('5s')
     }
     triggerFlowAnimation()
+  }
+
+  const handleDataZoom = (evt: any) => {
+    if (!evt) return
+    let s: number | undefined
+    let e: number | undefined
+
+    if (typeof evt.start === 'number' && typeof evt.end === 'number') {
+      s = evt.start
+      e = evt.end
+    } else if (Array.isArray(evt.batch) && evt.batch.length > 0) {
+      if (typeof evt.batch[0].start === 'number') s = evt.batch[0].start
+      if (typeof evt.batch[0].end === 'number') e = evt.batch[0].end
+    }
+
+    if (s !== undefined && e !== undefined) {
+      zoomRangeRef.current = { start: s, end: e }
+    }
   }
 
   useEffect(() => {
@@ -229,6 +253,25 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
     ? Math.max(0, Math.floor(100 - 30000 / reversed.length))
     : 0
 
+  const activeZoomStart = isLocked ? zoomStart : (zoomRangeRef.current?.start ?? zoomStart)
+  const activeZoomEnd = isLocked ? 100 : (zoomRangeRef.current?.end ?? 100)
+
+  const handleToggleLock = () => {
+    if (isLocked) {
+      setIsLocked(false)
+    } else {
+      setIsLocked(true)
+      zoomRangeRef.current = null
+      if (echartsInstanceRef.current) {
+        echartsInstanceRef.current.dispatchAction({
+          type: 'dataZoom',
+          start: zoomStart,
+          end: 100,
+        })
+      }
+    }
+  }
+
   const option = {
     animation: true,
     animationDuration: 700,
@@ -281,12 +324,12 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
     },
     grid: { left: '0%', right: '0%', bottom: '18%', top: '8%', containLabel: true },
     dataZoom: [
-      { type: 'inside', start: zoomStart, end: 100 },
+      { type: 'inside', start: activeZoomStart, end: activeZoomEnd },
       {
         type: 'slider',
         show: true,
-        start: zoomStart,
-        end: 100,
+        start: activeZoomStart,
+        end: activeZoomEnd,
         height: 20,
         bottom: 4,
         borderColor: 'transparent',
@@ -362,6 +405,8 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
                   onClick={() => {
                     if (!isDisabled) {
                       setTimeframe(tf)
+                      setIsLocked(true)
+                      zoomRangeRef.current = null
                       triggerFlowAnimation()
                     }
                   }}
@@ -419,28 +464,55 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
         </div>
       </div>
 
-      {/* Tab parameter */}
-      <div className="flex items-center gap-0 pt-3 pb-4 relative" ref={paramTabsRef}>
-        <div
-          className={`absolute bottom-4 h-[2px] bg-[#1A1816] transition-all duration-300 ease-out z-10 pointer-events-none ${
-            !isClient || indicatorTabStyle.width === 0 ? 'opacity-0' : 'opacity-100'
-          }`}
-          style={{ left: `${indicatorTabStyle.left}px`, width: `${indicatorTabStyle.width}px` }}
-        />
-        {TABS.map(tab => (
-          <button
-            key={tab}
-            data-active={activeTab === tab}
-            onClick={() => handleTabChange(tab)}
-            className={`px-4 py-2 font-mono text-[12px] tracking-wider uppercase transition-colors duration-200 cursor-pointer ${
-              activeTab === tab
-                ? 'text-[#1A1816] font-semibold'
-                : 'text-[#A09890] hover:text-[#6B6560]'
+      {/* Tab parameter & Tombol Kunci */}
+      <div className="flex items-center justify-between pt-3 pb-4">
+        <div className="flex items-center gap-0 relative" ref={paramTabsRef}>
+          <div
+            className={`absolute bottom-0 h-[2px] bg-[#1A1816] transition-all duration-300 ease-out z-10 pointer-events-none ${
+              !isClient || indicatorTabStyle.width === 0 ? 'opacity-0' : 'opacity-100'
             }`}
-          >
-            {tab}
-          </button>
-        ))}
+            style={{ left: `${indicatorTabStyle.left}px`, width: `${indicatorTabStyle.width}px` }}
+          />
+          {TABS.map(tab => (
+            <button
+              key={tab}
+              data-active={activeTab === tab}
+              onClick={() => handleTabChange(tab)}
+              className={`px-4 py-2 font-mono text-[12px] tracking-wider uppercase transition-colors duration-200 cursor-pointer ${
+                activeTab === tab
+                  ? 'text-[#1A1816] font-semibold'
+                  : 'text-[#A09890] hover:text-[#6B6560]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        {/* Tombol Kunci Riwayat */}
+        <button
+          type="button"
+          onClick={handleToggleLock}
+          title={
+            isLocked
+              ? 'Terkunci ke data terbaru (klik untuk bebas scroll riwayat)'
+              : 'Kunci terbuka (klik untuk kembali ke data terbaru)'
+          }
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono tracking-wider transition-all duration-150 cursor-pointer rounded-sm border ${
+            isLocked
+              ? 'border-[#1A1816] text-[#1A1816] bg-[#1A1816]/[0.04] hover:bg-[#1A1816]/[0.08]'
+              : 'border-[#E8E5E0] text-[#8C8C8C] hover:text-[#1A1816] hover:border-[#A09890] bg-transparent'
+          }`}
+        >
+          {isLocked ? (
+            <Lock className="w-3 h-3 text-[#1A1816]" />
+          ) : (
+            <LockOpen className="w-3 h-3 text-[#8C8C8C]" />
+          )}
+          <span className="text-[10px] uppercase font-mono tracking-widest hidden sm:inline">
+            {isLocked ? 'Terkunci' : 'Bebas'}
+          </span>
+        </button>
       </div>
 
       {/* Chart */}
@@ -456,6 +528,8 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
           key={`${activeTab}_${timeframe}_${chartKey}`}
           option={option}
           notMerge={true}
+          onChartReady={instance => { echartsInstanceRef.current = instance }}
+          onEvents={{ datazoom: handleDataZoom }}
           style={{ height: '300px', width: '100%' }}
         />
       </div>
