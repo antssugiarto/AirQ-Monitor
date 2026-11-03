@@ -19,6 +19,14 @@ const STATUS_COLOR: Record<DeviceStatus, string> = {
 
 // Format template dan pengiriman email via Nodemailer
 
+interface AdminAlertRecord {
+  status: DeviceStatus
+  timestamp: number
+}
+
+// Cache status terakhir untuk mencegah spam notifikasi
+const lastAdminAlertRecord = new Map<string, AdminAlertRecord>()
+
 function buildEmailHtml(p: AdminNotifParams): string {
   const color = STATUS_COLOR[p.status]
   const now   = new Date().toLocaleString('id-ID', {
@@ -245,6 +253,21 @@ async function sendAdminTelegram(p: AdminNotifParams): Promise<boolean> {
  * serta pengiriman email dan Telegram ditunggu hingga tuntas agar tidak terhenti oleh lifecycle serverless.
  */
 export async function sendAdminNotification(p: AdminNotifParams): Promise<void> {
+  const nowTs = Date.now()
+  const lastAlert = lastAdminAlertRecord.get(p.deviceId)
+
+  // Cegah notifikasi duplikat dalam 30 detik
+  if (lastAlert && lastAlert.status === p.status && (nowTs - lastAlert.timestamp) < 30_000) {
+    return
+  }
+
+  // Cegah notifikasi bertolak belakang dalam rentang 3 detik
+  if (lastAlert && (nowTs - lastAlert.timestamp) < 3_000) {
+    return
+  }
+
+  lastAdminAlertRecord.set(p.deviceId, { status: p.status, timestamp: nowTs })
+
   // 1. Simpan log notifikasi in-app terlebih dahulu (memicu pop-up Realtime di panel admin)
   await insertNotificationLog({
     device_id:        p.deviceId,

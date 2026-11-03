@@ -22,6 +22,7 @@ export const SENSOR_CO_MAX_THRESHOLD = 200000
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
 const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
+const deviceAbnormalCounter = new Map<string, number>()
 
 interface SensorInput {
   device_id: string
@@ -42,6 +43,24 @@ async function getAdminContact(): Promise<{ email: string; telegramChatId: strin
   return {
     email:          data?.email          ?? '',
     telegramChatId: data?.telegram_chat_id ?? null,
+  }
+}
+
+async function wasAdminNotifiedOffline(deviceId: string): Promise<boolean> {
+  try {
+    const supabase = createAdminClient()
+    const { data } = await supabase
+      .from('notification_logs')
+      .select('status_triggered')
+      .eq('device_id', deviceId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    return data?.status_triggered === 'Nonaktif'
+  } catch (err) {
+    console.error('[sensor] Gagal cek riwayat notifikasi offline:', err)
+    return false
   }
 }
 
@@ -172,6 +191,9 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
   if (!device) throw new Error('Device not found')
 
   const wasAlreadyOffline = !device.is_active
+  if (wasAlreadyOffline && !forceNotify) {
+    return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: false }
+  }
 
   const supabase = createAdminClient()
   await supabase.from('devices').update({
@@ -180,9 +202,28 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
     sensor_co_status: null,
   }).eq('id', deviceId)
 
+  // Broadcast status Nonaktif ke semua client yang sedang membuka aplikasi
+  await broadcastSensorUpdate({
+    deviceId: device.id,
+    reading: null,
+    result: null,
+    realtimeResult: null,
+    isHourlyRecalculated: false,
+    status: 'Nonaktif',
+    twentyFourHourAverage: null,
+  }).catch(err => console.error('[realtime] Broadcast offline error:', err))
+
   const shouldNotify = forceNotify || !wasAlreadyOffline
 
   if (shouldNotify) {
+    // Beri jeda 2 detik untuk memastikan paket data tidak sedang dalam transit HTTP
+    await new Promise(resolve => setTimeout(resolve, 2000))
+
+    const refreshed = await getDeviceById(deviceId)
+    if (refreshed && refreshed.is_active) {
+      return { device: refreshed, status: 'Aktif' as DeviceStatus, statusChanged: false }
+    }
+
     const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
     await sendAdminNotification({
       deviceId: device.id,
@@ -192,17 +233,6 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
       recipientEmail: email,
       telegramChatId,
     })
-
-    // Broadcast status Nonaktif ke semua client yang sedang membuka aplikasi
-    await broadcastSensorUpdate({
-      deviceId: device.id,
-      reading: null,
-      result: null,
-      realtimeResult: null,
-      isHourlyRecalculated: false,
-      status: 'Nonaktif',
-      twentyFourHourAverage: null,
-    }).catch(err => console.error('[realtime] Broadcast offline error:', err))
   }
 
   return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: shouldNotify }
@@ -220,16 +250,31 @@ export async function processSensorData(params: SensorInput) {
     device.is_active = true
   }
 
-  // 1. Cek apakah perangkat sebelumnya offline/nonaktif
-  const wasOffline =
-    wasInactive ||
-    !device.last_seen_at ||
-    Date.now() - new Date(device.last_seen_at).getTime() > OFFLINE_THRESHOLD_MS
+  // 1. Cek apakah perangkat sebelumnya offline di database
+  const wasOffline = wasInactive || !device.last_seen_at
 
   // 2. Hitung status kesehatan sensor dari pembacaan
-  const { status, pm25Status, coStatus, message } = computeDeviceStatus(params.pm25, params.co)
+  const { status: rawStatus, pm25Status: rawPm25Status, coStatus: rawCoStatus, message } = computeDeviceStatus(params.pm25, params.co)
 
-  // 3. Deteksi perubahan status untuk pemicu notifikasi admin
+  let status = rawStatus
+  let pm25Status = rawPm25Status
+  let coStatus = rawCoStatus
+
+  if (rawStatus === 'Bermasalah') {
+    const currentFailures = (deviceAbnormalCounter.get(device.id) ?? 0) + 1
+    deviceAbnormalCounter.set(device.id, currentFailures)
+
+    // Abaikan jika anomali baru terjadi 1 kali (minimal 2 kali berurutan)
+    if (currentFailures < 2 && (device.sensor_pm25_status ?? 'Aktif') !== 'Bermasalah' && (device.sensor_co_status ?? 'Aktif') !== 'Bermasalah') {
+      status = 'Aktif'
+      pm25Status = 'Aktif'
+      coStatus = 'Aktif'
+    }
+  } else {
+    deviceAbnormalCounter.set(device.id, 0)
+  }
+
+  // 3. Deteksi perubahan status untuk notifikasi admin
   const prevPm25Status = device.sensor_pm25_status ?? 'Aktif'
   const prevCoStatus   = device.sensor_co_status   ?? 'Aktif'
   const prevStatus: DeviceStatus =
@@ -237,7 +282,15 @@ export async function processSensorData(params: SensorInput) {
     (prevPm25Status === 'Bermasalah' || prevCoStatus === 'Bermasalah') ? 'Bermasalah' :
     'Aktif'
 
-  const statusChanged = prevStatus !== status
+  let statusChanged = prevStatus !== status
+
+  // Hanya kirim notifikasi Aktif jika admin sebelumnya menerima notifikasi Nonaktif
+  if (wasOffline && status === 'Aktif') {
+    const notifiedOffline = await wasAdminNotifiedOffline(device.id)
+    if (!notifiedOffline) {
+      statusChanged = false
+    }
+  }
 
   // JIKA SENSOR BERMASALAH: Langsung hentikan perhitungan dan pakai data terakhir saat normal
   if (status === 'Bermasalah') {
@@ -247,15 +300,14 @@ export async function processSensorData(params: SensorInput) {
 
     // Kirim notifikasi seketika bila ada perubahan status
     if (statusChanged) {
-      getAdminContact().then(({ email, telegramChatId }) => {
-        sendAdminNotification({
-          deviceId:       device.id,
-          deviceName:     device.name,
-          status:         'Bermasalah',
-          message,
-          recipientEmail: email,
-          telegramChatId,
-        })
+      const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
+      await sendAdminNotification({
+        deviceId:       device.id,
+        deviceName:     device.name,
+        status:         'Bermasalah',
+        message,
+        recipientEmail: email,
+        telegramChatId,
       }).catch(err => console.error('[sensor] Gagal kirim notif status Bermasalah:', err))
     }
 
@@ -435,26 +487,15 @@ export async function processSensorData(params: SensorInput) {
       ? 'Perangkat aktif. Semua sensor berfungsi normal.'
       : message
 
-    getAdminContact().then(({ email, telegramChatId }) => {
-      sendAdminNotification({
-        deviceId:       device.id,
-        deviceName:     device.name,
-        status,
-        message:        notifMessage,
-        recipientEmail: email,
-        telegramChatId,
-      })
-    }).catch(err => {
-      console.error('[sensor] Gagal ambil kontak admin:', err)
-      sendAdminNotification({
-        deviceId:       device.id,
-        deviceName:     device.name,
-        status,
-        message:        notifMessage,
-        recipientEmail: '',
-        telegramChatId: null,
-      })
-    })
+    const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
+    await sendAdminNotification({
+      deviceId:       device.id,
+      deviceName:     device.name,
+      status,
+      message:        notifMessage,
+      recipientEmail: email,
+      telegramChatId,
+    }).catch(err => console.error('[sensor] Gagal kirim notif admin:', err))
   }
 
   // 8. Evaluasi ISPU instan (real-time) dan kirim broadcast ke klien

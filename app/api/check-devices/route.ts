@@ -3,8 +3,19 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { setDeviceOffline } from '@/services/sensor'
 
 const OFFLINE_THRESHOLD_MS = 15 * 1000
+const MIN_CHECK_INTERVAL_MS = 3000
+
+let lastCheckTimestamp = 0
 
 export async function checkOfflineDevices() {
+  const now = Date.now()
+
+  // Batasi eksekusi kueri minimal 3 detik agar tidak membebani database
+  if (now - lastCheckTimestamp < MIN_CHECK_INTERVAL_MS) {
+    return { checked: 0, offlineCount: 0, throttled: true }
+  }
+  lastCheckTimestamp = now
+
   const supabase = createAdminClient()
 
   // Ambil semua perangkat yang masih berstatus is_active = true
@@ -17,7 +28,6 @@ export async function checkOfflineDevices() {
     return { checked: 0, offlineCount: 0 }
   }
 
-  const now = Date.now()
   let offlineCount = 0
 
   for (const device of devices) {
