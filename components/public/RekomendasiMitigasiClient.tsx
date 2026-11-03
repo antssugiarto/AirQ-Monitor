@@ -388,44 +388,49 @@ export default function RekomendasiMitigasiClient({
 
   const currentLastValid = activeDeviceId ? lastValidMapRef.current[activeDeviceId] : null
 
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
-  const activeFuzzyScore = ispuMode === 'realtime'
-    ? (isAbnormal
-        ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
-        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0)))
-    : (activeData?.fuzzy_score ?? 0)
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata maupun regulasi
+  const activeFuzzyScore = isAbnormal
+    ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+    : (ispuMode === 'realtime'
+        ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+        : (activeData?.fuzzy_score ?? 0))
 
-  const normalStatus: AirQualityStatus = ispuMode === 'realtime'
-    ? (isAbnormal
-        ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
-        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data')))
-    : (activeData?.status || 'Mengumpulkan data')
+  const normalStatus: AirQualityStatus = isAbnormal
+    ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
+    : (ispuMode === 'realtime'
+        ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
+        : (activeData?.status || 'Mengumpulkan data'))
 
   const status: AirQualityStatus = normalStatus
 
   const defaultNarrative = getPermenLhkFallbackNarrative(normalStatus)
 
-  const cacheKey = ispuMode === 'realtime'
-    ? `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
-    : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`
-
-  const fetchedKeysRef = useRef<Set<string>>(new Set())
-
-  // Saat perangkat nonaktif/bermasalah, coba pakai cache dari kondisi valid terakhir
-  const lastValidCacheKey = (isAbnormal && currentLastValid && ispuMode === 'realtime' && activeDeviceId)
+  const lastValidCacheKey = (currentLastValid && activeDeviceId)
     ? `rt_${activeDeviceId}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
     : null
 
+  const cacheKey = (isAbnormal && lastValidCacheKey)
+    ? lastValidCacheKey
+    : (ispuMode === 'realtime'
+        ? `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
+        : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`)
+
+  const fetchedKeysRef = useRef<Set<string>>(new Set())
+
   const activeAiData = activeDeviceId
-    ? (ispuMode === 'regulatory'
-        ? ((activeDeviceId ? initialAiData?.[activeDeviceId] : null) || (activeData?.id ? initialAiData?.[activeData.id] : null) || aiDataCache[cacheKey] || null)
-        : (aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || (activeDeviceId ? initialAiData?.[activeDeviceId] : null) || null))
+    ? (isAbnormal && lastValidCacheKey && aiDataCache[lastValidCacheKey]
+        ? aiDataCache[lastValidCacheKey]
+        : (ispuMode === 'regulatory'
+            ? ((activeDeviceId ? initialAiData?.[activeDeviceId] : null) || (activeData?.id ? initialAiData?.[activeData.id] : null) || aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || null)
+            : (aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || (activeDeviceId ? initialAiData?.[activeDeviceId] : null) || null)))
     : null
 
   // Cek apakah data AI untuk kondisi ini sudah ada
-  const hasCachedRecs = ispuMode === 'regulatory'
-    ? ((activeDeviceId ? !!initialAiData?.[activeDeviceId] : false) || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
-    : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null))
+  const hasCachedRecs = isAbnormal
+    ? !!(lastValidCacheKey && aiDataCache[lastValidCacheKey]) || !!(activeDeviceId && initialAiData?.[activeDeviceId])
+    : (ispuMode === 'regulatory'
+        ? ((activeDeviceId ? !!initialAiData?.[activeDeviceId] : false) || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
+        : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)))
 
   // Cek apakah mode saat ini layak fetch AI
   const canFetchAi = !isAbnormal && (

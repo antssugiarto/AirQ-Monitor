@@ -292,17 +292,18 @@ export default function WeatherHero({
   const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
 
   // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
-  const activeFuzzyScore = ispuMode === 'realtime'
-    ? (isAbnormal
-        ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
-        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0)))
-    : (effectiveData?.fuzzy_score ?? 0)
+  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata maupun regulasi
+  const activeFuzzyScore = isAbnormal
+    ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+    : (ispuMode === 'realtime'
+        ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+        : (effectiveData?.fuzzy_score ?? 0))
 
-  const activeStatus = ispuMode === 'realtime'
-    ? (isAbnormal
-        ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
-        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data')))
-    : (effectiveData?.status ?? 'Mengumpulkan data')
+  const activeStatus = isAbnormal
+    ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+    : (ispuMode === 'realtime'
+        ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+        : (effectiveData?.status ?? 'Mengumpulkan data'))
 
   const regulatoryAiRecs = useMemo(() => {
     if (!initialAiData) return null
@@ -312,21 +313,27 @@ export default function WeatherHero({
     if (effectiveData?.device_id && initialAiData[effectiveData.device_id]?.recommendations) {
       return initialAiData[effectiveData.device_id].recommendations
     }
+    if (device?.id && initialAiData[device.id]?.recommendations) {
+      return initialAiData[device.id].recommendations
+    }
     return null
-  }, [initialAiData, effectiveData?.id, effectiveData?.device_id])
+  }, [initialAiData, effectiveData?.id, effectiveData?.device_id, device?.id])
 
-  const conditionKey = ispuMode === 'realtime'
-    ? `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
-    : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`
-
-  // Saat perangkat nonaktif/bermasalah, coba pakai cache dari kondisi valid terakhir
-  const lastValidConditionKey = (isAbnormal && currentLastValid && ispuMode === 'realtime' && device?.id)
+  const lastValidConditionKey = (currentLastValid && device?.id)
     ? `rt_${device.id}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
     : null
 
-  const hasCachedRecs = ispuMode === 'regulatory'
-    ? !!regulatoryAiRecs || !!aiDataCache[conditionKey]
-    : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null))
+  const conditionKey = (isAbnormal && lastValidConditionKey)
+    ? lastValidConditionKey
+    : (ispuMode === 'realtime'
+        ? `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
+        : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`)
+
+  const hasCachedRecs = isAbnormal
+    ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[device.id]) || !!regulatoryAiRecs
+    : (ispuMode === 'regulatory'
+        ? !!regulatoryAiRecs || !!aiDataCache[conditionKey]
+        : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)))
 
   const canFetchAi = !isAbnormal && (
     ispuMode === 'realtime'
