@@ -498,20 +498,13 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
               ? 'Terkunci ke data terbaru (klik untuk bebas scroll riwayat)'
               : 'Kunci terbuka (klik untuk kembali ke data terbaru)'
           }
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono tracking-wider transition-all duration-150 cursor-pointer rounded-sm border ${
-            isLocked
-              ? 'border-[#1A1816] text-[#1A1816] bg-[#1A1816]/[0.04] hover:bg-[#1A1816]/[0.08]'
-              : 'border-[#E8E5E0] text-[#8C8C8C] hover:text-[#1A1816] hover:border-[#A09890] bg-transparent'
-          }`}
+          className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-[#2A2A2A] hover:bg-[#DCD9D4] transition-colors duration-150 cursor-pointer"
         >
           {isLocked ? (
-            <Lock className="w-3 h-3 text-[#1A1816]" />
+            <Lock className="h-3.5 w-3.5" />
           ) : (
-            <LockOpen className="w-3 h-3 text-[#8C8C8C]" />
+            <LockOpen className="h-3.5 w-3.5" />
           )}
-          <span className="text-[10px] uppercase font-mono tracking-widest hidden sm:inline">
-            {isLocked ? 'Terkunci' : 'Bebas'}
-          </span>
         </button>
       </div>
 
