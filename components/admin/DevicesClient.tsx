@@ -358,7 +358,7 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
 
     const timer = setInterval(() => {
       setTick(t => t + 1)
-    }, 5000)
+    }, 3000)
 
     return () => {
       supabase.removeChannel(channel)

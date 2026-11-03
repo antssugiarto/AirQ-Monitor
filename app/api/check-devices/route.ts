@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { setDeviceOffline } from '@/services/sensor'
 
-const OFFLINE_THRESHOLD_MS = 15 * 1000
-const MIN_CHECK_INTERVAL_MS = 3000
+const OFFLINE_THRESHOLD_MS = 12 * 1000
+const MIN_CHECK_INTERVAL_MS = 2000
 
 let lastCheckTimestamp = 0
 
-export async function checkOfflineDevices() {
+async function checkOfflineDevices() {
   const now = Date.now()
 
   // Batasi eksekusi kueri minimal 3 detik agar tidak membebani database

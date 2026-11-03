@@ -56,11 +56,11 @@ export default function AdminDashboardClient({
     })
   }, [devices])
 
-  // Timer interval setiap 5 detik agar status online/offline ter-update otomatis saat waktu berjalan
+  // Timer interval setiap 3 detik agar status online/offline ter-update otomatis saat waktu berjalan
   useEffect(() => {
     const timer = setInterval(() => {
       setTick(t => t + 1)
-    }, 5000)
+    }, 3000)
     return () => clearInterval(timer)
   }, [])
 

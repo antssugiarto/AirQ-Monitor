@@ -256,13 +256,8 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
   const nowTs = Date.now()
   const lastAlert = lastAdminAlertRecord.get(p.deviceId)
 
-  // Cegah notifikasi duplikat dalam 30 detik
+  // Cegah notifikasi duplikat status yang sama dalam 30 detik
   if (lastAlert && lastAlert.status === p.status && (nowTs - lastAlert.timestamp) < 30_000) {
-    return
-  }
-
-  // Cegah notifikasi bertolak belakang dalam rentang 3 detik
-  if (lastAlert && (nowTs - lastAlert.timestamp) < 3_000) {
     return
   }
 

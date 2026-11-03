@@ -13,7 +13,7 @@ export async function broadcastSensorUpdate(payload: RealtimeSensorPayload): Pro
       const timeout = setTimeout(() => {
         supabase.removeChannel(channel)
         resolve()
-      }, 1500)
+      }, 1000)
 
       channel.subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
@@ -27,10 +27,8 @@ export async function broadcastSensorUpdate(payload: RealtimeSensorPayload): Pro
             console.error('[realtime] Broadcast send error:', err)
           } finally {
             clearTimeout(timeout)
-            setTimeout(() => {
-              supabase.removeChannel(channel)
-              resolve()
-            }, 50)
+            supabase.removeChannel(channel)
+            resolve()
           }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           clearTimeout(timeout)

@@ -235,7 +235,7 @@ export default function DashboardClient({
   useEffect(() => {
     if (propsOnSensorUpdate) return
     const channel = supabase
-      .channel('dashboard:realtime:internal')
+      .channel('dashboard:realtime')
       .on('broadcast', { event: 'sensor_update' }, ({ payload }) => {
         if (!payload?.deviceId) return
         applySensorUpdate(payload.deviceId, payload.reading, payload.result, payload.status)
