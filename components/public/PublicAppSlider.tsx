@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Location, Device, AirQualityResultWithReading, SensorReading, RealtimeSensorPayload, IspuMode } from '@/types'
+import { Location, Device, DeviceStatus, AirQualityResultWithReading, SensorReading, RealtimeSensorPayload, IspuMode } from '@/types'
 import { Profile, AdaptiveProtocolItem } from '@/lib/constants/recommendations'
 import { triggerSegmentTransition } from '@/components/common/GlobalSegmentTransition'
 import DashboardClient from './DashboardClient'
@@ -195,12 +195,36 @@ export default function PublicAppSlider({
       }
       return prev.map(d => {
         if (d.id === deviceId) {
+          let effStatus: DeviceStatus = (payloadStatus as DeviceStatus) || 'Aktif'
+          let pmStatus: 'Aktif' | 'Bermasalah' = d.sensor_pm25_status || 'Aktif'
+          let coStatus: 'Aktif' | 'Bermasalah' = d.sensor_co_status || 'Aktif'
+
+          if (payloadStatus) {
+            effStatus = payloadStatus as DeviceStatus
+            pmStatus = payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : pmStatus)
+            coStatus = payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : coStatus)
+          } else if (reading) {
+            const pm = Number(reading.pm25)
+            const co = Number(reading.co)
+            const pmBad = isNaN(pm) || pm <= 0 || pm > 2000
+            const coBad = isNaN(co) || co <= 0 || co > 200000
+            if (pmBad || coBad) {
+              effStatus = 'Bermasalah'
+              pmStatus = pmBad ? 'Bermasalah' : 'Aktif'
+              coStatus = coBad ? 'Bermasalah' : 'Aktif'
+            } else {
+              effStatus = 'Aktif'
+              pmStatus = 'Aktif'
+              coStatus = 'Aktif'
+            }
+          }
+
           return {
             ...d,
-            is_active: payloadStatus === 'Nonaktif' ? false : true,
-            last_seen_at: nowIso,
-            sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
-            sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
+            is_active: effStatus === 'Nonaktif' ? false : true,
+            last_seen_at: reading?.created_at || nowIso,
+            sensor_pm25_status: pmStatus,
+            sensor_co_status: coStatus,
           }
         }
         return d

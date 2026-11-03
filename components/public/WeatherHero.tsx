@@ -217,7 +217,7 @@ export default function WeatherHero({
     const timer = setInterval(() => {
       setTick(t => t + 1)
       checkOffline()
-    }, 5000)
+    }, 3000)
     return () => clearInterval(timer)
   }, [])
 

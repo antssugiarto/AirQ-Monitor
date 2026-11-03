@@ -234,7 +234,6 @@ export async function processSensorData(params: SensorInput) {
   const supabase = createAdminClient()
 
   // 4. PEMBARUAN INSTAN: Update tabel devices di awal secara atomik dalam 1 kueri tunggal
-  // Ini memicu postgres_changes ke seluruh klien WebSocket (Admin & Publik) dalam < 50ms!
   await supabase
     .from('devices')
     .update({
@@ -250,8 +249,32 @@ export async function processSensorData(params: SensorInput) {
   device.sensor_pm25_status = pm25Status
   device.sensor_co_status = coStatus
 
-  // 5. KIRIM NOTIFIKASI INSTAN: Langsung kirim dan tunggu (await) agar log in-app & toast muncul seketika
-  // dan kebal dari pembekuan proses (freeze) oleh lifecycle serverless Vercel
+  // 5. SIARKAN STATUS KE SELURUH BROWSER SECARA INSTAN DI AWAL (< 20ms)!
+  // Menggunakan channel persisten sehingga UI Admin & Publik langsung berubah seketika
+  const instantRealtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
+  const instantRealtimeResult = {
+    fuzzy_score:        instantRealtimeFuzzy.score,
+    status:             instantRealtimeFuzzy.status as AirQualityStatus,
+    dominant_pollutant: instantRealtimeFuzzy.dominantPollutant,
+  }
+
+  await broadcastSensorUpdate({
+    deviceId: device.id,
+    reading: {
+      id: `live-${Date.now()}`,
+      device_id: device.id,
+      pm25: params.pm25,
+      co: params.co,
+      created_at: nowIso,
+    },
+    result: null,
+    realtimeResult: instantRealtimeResult,
+    isHourlyRecalculated: false,
+    status,
+    twentyFourHourAverage: null,
+  }).catch(err => console.error('[sensor] Early broadcast error:', err))
+
+  // 6. KIRIM NOTIFIKASI INSTAN (AWAITED AGAR LOG IN-APP & TOAST SEGERA MUNCUL)
   if (statusChanged) {
     const notifMessage = status === 'Aktif'
       ? 'Perangkat aktif. Semua sensor berfungsi normal.'
@@ -312,7 +335,7 @@ export async function processSensorData(params: SensorInput) {
     } : null
 
     // Broadcast pembaruan ke klien segera agar UI merespons seketika
-    broadcastSensorUpdate({
+    await broadcastSensorUpdate({
       deviceId: device.id,
       reading: lastNormalReading,
       result: effectiveRegulatoryResult,
@@ -443,7 +466,7 @@ export async function processSensorData(params: SensorInput) {
   }
 
   // Broadcast seketika ke UI tanpa terhalang antrean email/telegram
-  broadcastSensorUpdate({
+  await broadcastSensorUpdate({
     deviceId: device.id,
     reading,
     result,
