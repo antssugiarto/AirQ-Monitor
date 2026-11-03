@@ -22,7 +22,6 @@ export const SENSOR_CO_MAX_THRESHOLD = 200000
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
 const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
-const deviceAbnormalCounter = new Map<string, number>()
 
 interface SensorInput {
   device_id: string
@@ -254,25 +253,7 @@ export async function processSensorData(params: SensorInput) {
   const wasOffline = wasInactive || !device.last_seen_at
 
   // 2. Hitung status kesehatan sensor dari pembacaan
-  const { status: rawStatus, pm25Status: rawPm25Status, coStatus: rawCoStatus, message } = computeDeviceStatus(params.pm25, params.co)
-
-  let status = rawStatus
-  let pm25Status = rawPm25Status
-  let coStatus = rawCoStatus
-
-  if (rawStatus === 'Bermasalah') {
-    const currentFailures = (deviceAbnormalCounter.get(device.id) ?? 0) + 1
-    deviceAbnormalCounter.set(device.id, currentFailures)
-
-    // Abaikan jika anomali baru terjadi 1 kali (minimal 2 kali berurutan)
-    if (currentFailures < 2 && (device.sensor_pm25_status ?? 'Aktif') !== 'Bermasalah' && (device.sensor_co_status ?? 'Aktif') !== 'Bermasalah') {
-      status = 'Aktif'
-      pm25Status = 'Aktif'
-      coStatus = 'Aktif'
-    }
-  } else {
-    deviceAbnormalCounter.set(device.id, 0)
-  }
+  const { status, pm25Status, coStatus, message } = computeDeviceStatus(params.pm25, params.co)
 
   // 3. Deteksi perubahan status untuk notifikasi admin
   const prevPm25Status = device.sensor_pm25_status ?? 'Aktif'
@@ -297,19 +278,6 @@ export async function processSensorData(params: SensorInput) {
     // Perbarui status kesehatan sensor dan last_seen_at perangkat
     await updateDeviceLastSeen(device.id)
     await updateDeviceSensorStatus(device.id, pm25Status, coStatus)
-
-    // Kirim notifikasi seketika bila ada perubahan status
-    if (statusChanged) {
-      const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
-      await sendAdminNotification({
-        deviceId:       device.id,
-        deviceName:     device.name,
-        status:         'Bermasalah',
-        message,
-        recipientEmail: email,
-        telegramChatId,
-      }).catch(err => console.error('[sensor] Gagal kirim notif status Bermasalah:', err))
-    }
 
     // Ambil data kualitas udara regulasi terakhir yang tercatat di database
     const supabase = createAdminClient()
@@ -353,7 +321,7 @@ export async function processSensorData(params: SensorInput) {
       sensor_readings: lastNormalReading || latestRegulatoryResult.sensor_readings,
     } : null
 
-    // Broadcast pembaruan ke klien: result adalah data regulasi asli, realtimeResult adalah data waktu nyata
+    // Broadcast pembaruan ke klien segera agar UI merespons seketika
     broadcastSensorUpdate({
       deviceId: device.id,
       reading: lastNormalReading,
@@ -363,6 +331,22 @@ export async function processSensorData(params: SensorInput) {
       status: 'Bermasalah',
       twentyFourHourAverage: null,
     }).catch(err => console.error('[sensor] Broadcast Bermasalah error:', err))
+
+    // Kirim notifikasi ke admin di latar belakang bila ada perubahan status
+    if (statusChanged) {
+      getAdminContact()
+        .then(({ email, telegramChatId }) => {
+          sendAdminNotification({
+            deviceId:       device.id,
+            deviceName:     device.name,
+            status:         'Bermasalah',
+            message,
+            recipientEmail: email,
+            telegramChatId,
+          }).catch(err => console.error('[sensor] Gagal kirim notif status Bermasalah:', err))
+        })
+        .catch(err => console.error('[sensor] Gagal ambil kontak admin:', err))
+    }
 
     return {
       reading: lastNormalReading,
@@ -481,29 +465,43 @@ export async function processSensorData(params: SensorInput) {
   await updateDeviceLastSeen(device.id)
   await updateDeviceSensorStatus(device.id, pm25Status, coStatus)
 
-  // 7. Kirim notifikasi ke admin bila ada perubahan status
-  if (statusChanged) {
-    const notifMessage = status === 'Aktif'
-      ? 'Perangkat aktif. Semua sensor berfungsi normal.'
-      : message
-
-    const { email, telegramChatId } = await getAdminContact().catch(() => ({ email: '', telegramChatId: null }))
-    await sendAdminNotification({
-      deviceId:       device.id,
-      deviceName:     device.name,
-      status,
-      message:        notifMessage,
-      recipientEmail: email,
-      telegramChatId,
-    }).catch(err => console.error('[sensor] Gagal kirim notif admin:', err))
-  }
-
-  // 8. Evaluasi ISPU instan (real-time) dan kirim broadcast ke klien
+  // 7. Evaluasi ISPU instan (real-time) dan kirim broadcast ke klien segera
   const realtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
   const realtimeResult = {
     fuzzy_score: realtimeFuzzy.score,
     status: realtimeFuzzy.status as AirQualityStatus,
     dominant_pollutant: realtimeFuzzy.dominantPollutant,
+  }
+
+  // Broadcast seketika ke UI tanpa terhalang antrean email/telegram
+  broadcastSensorUpdate({
+    deviceId: device.id,
+    reading,
+    result,
+    realtimeResult,
+    isHourlyRecalculated,
+    status,
+    twentyFourHourAverage: avg24h,
+  }).catch(err => console.error('[sensor] Broadcast error:', err))
+
+  // 8. Kirim notifikasi ke admin di latar belakang bila ada perubahan status
+  if (statusChanged) {
+    const notifMessage = status === 'Aktif'
+      ? 'Perangkat aktif. Semua sensor berfungsi normal.'
+      : message
+
+    getAdminContact()
+      .then(({ email, telegramChatId }) => {
+        sendAdminNotification({
+          deviceId:       device.id,
+          deviceName:     device.name,
+          status,
+          message:        notifMessage,
+          recipientEmail: email,
+          telegramChatId,
+        }).catch(err => console.error('[sensor] Gagal kirim notif admin:', err))
+      })
+      .catch(err => console.error('[sensor] Gagal ambil kontak admin:', err))
   }
 
   // Deteksi perubahan status waktu nyata untuk pemicu notifikasi push publik
@@ -558,16 +556,6 @@ export async function processSensorData(params: SensorInput) {
       }).catch(err => console.error('[sensor] Gagal kirim push waktu nyata:', err))
     }
   }
-
-  broadcastSensorUpdate({
-    deviceId: device.id,
-    reading,
-    result,
-    realtimeResult,
-    isHourlyRecalculated,
-    status,
-    twentyFourHourAverage: avg24h,
-  }).catch(err => console.error('[sensor] Broadcast error:', err))
 
   return {
     reading,

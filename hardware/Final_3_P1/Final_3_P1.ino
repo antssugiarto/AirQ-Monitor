@@ -417,7 +417,7 @@ void setup() {
   calibrateBaseline();
 
   recoveryStartTime = millis() - RECOVERY_STABILIZE_MS; // Langsung siap setelah baseline awal
-  lastSendTime = millis();
+  lastSendTime = millis() - SEND_INTERVAL_MS; // Kirim segera pada siklus pertama
 }
 
 void loop() {
@@ -434,12 +434,16 @@ void loop() {
 
   if (!rawSensorsOK) {
     // Sensor dicabut / bermasalah: reset timer stabilisasi, nilai langsung NaN, LED kuning
+    bool wasNormal = (recoveryStartTime != 0);
     recoveryStartTime = 0;
     isStabilizing = false;
     pmValueUGM3 = NAN;
     coValuePPM  = NAN;
     coValueUGM3 = NAN;
     updateLEDs(false, false);
+    if (wasNormal) {
+      lastSendTime = millis() - SEND_INTERVAL_MS; // Segera kirim ke server begitu LED kuning
+    }
   } else {
     // Kedua sensor terbaca valid voltasenya
     if (recoveryStartTime == 0) {
@@ -458,6 +462,9 @@ void loop() {
       updateLEDs(false, false); // LED kuning selama stabilisasi
     } else {
       // Sensor sudah stabil sempurna!
+      if (isStabilizing) {
+        lastSendTime = millis() - SEND_INTERVAL_MS; // Segera kirim ke server begitu LED hijau
+      }
       isStabilizing = false;
       updatePM(pmVoltage);
       updateCO(mqVoltage);
