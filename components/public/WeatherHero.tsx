@@ -240,7 +240,7 @@ export default function WeatherHero({
       Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
     ))
 
-  const isReadingValid = hasSensors &&
+  const isReadingValid = !isAbnormal && hasSensors &&
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
@@ -293,11 +293,15 @@ export default function WeatherHero({
 
   // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+    ? (isAbnormal
+        ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0)))
     : (effectiveData?.fuzzy_score ?? 0)
 
   const activeStatus = ispuMode === 'realtime'
-    ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+    ? (isAbnormal
+        ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data')))
     : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
@@ -315,9 +319,14 @@ export default function WeatherHero({
     ? `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
     : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`
 
+  // Saat perangkat nonaktif/bermasalah, coba pakai cache dari kondisi valid terakhir
+  const lastValidConditionKey = (isAbnormal && currentLastValid && ispuMode === 'realtime' && device?.id)
+    ? `rt_${device.id}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
+    : null
+
   const hasCachedRecs = ispuMode === 'regulatory'
     ? !!regulatoryAiRecs || !!aiDataCache[conditionKey]
-    : !!aiDataCache[conditionKey]
+    : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null))
 
   const canFetchAi = !isAbnormal && (
     ispuMode === 'realtime'
@@ -427,7 +436,12 @@ export default function WeatherHero({
   }
 
   // Gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
-  const activeAiRecs = aiDataCache[conditionKey] ?? regulatoryAiRecs ?? null
+  // Saat isAbnormal, gunakan cache dari kondisi valid terakhir jika tersedia
+  const activeAiRecs = aiDataCache[conditionKey]
+    ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
+    ?? (device?.id ? (initialAiData?.[device.id]?.recommendations ?? null) : null)
+    ?? regulatoryAiRecs
+    ?? null
   const recs = (activeAiRecs && activeAiRecs[profile])
     ? activeAiRecs[profile]
     : (ACTIVITY_RECOMMENDATIONS[activeStatus]?.[profile] ?? [])

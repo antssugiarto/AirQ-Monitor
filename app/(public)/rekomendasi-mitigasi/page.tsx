@@ -43,10 +43,8 @@ export default async function RekomendasiPage() {
   ])
 
   const deviceIds = (devices || []).map(d => d.id)
-  const [initialAiData, initialLastValidReadings] = await Promise.all([
-    loadInitialAiData(supabase, recentResults),
-    loadLastValidReadings(supabase, deviceIds),
-  ])
+  const initialLastValidReadings = await loadLastValidReadings(supabase, deviceIds)
+  const initialAiData = await loadInitialAiData(supabase, recentResults, initialLastValidReadings)
 
   return (
     <PublicAppSlider

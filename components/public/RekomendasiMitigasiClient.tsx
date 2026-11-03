@@ -272,7 +272,7 @@ export default function RekomendasiMitigasiClient({
       Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
     ))
 
-  const isReadingValid = hasSensors &&
+  const isReadingValid = !isAbnormal && hasSensors &&
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
@@ -326,11 +326,15 @@ export default function RekomendasiMitigasiClient({
 
   // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+    ? (isAbnormal
+        ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0)))
     : (activeData?.fuzzy_score ?? 0)
 
   const normalStatus: AirQualityStatus = ispuMode === 'realtime'
-    ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
+    ? (isAbnormal
+        ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
+        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data')))
     : (activeData?.status || 'Mengumpulkan data')
 
   const status: AirQualityStatus = normalStatus
@@ -343,16 +347,21 @@ export default function RekomendasiMitigasiClient({
 
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
-  const activeAiData = activeDeviceId && !isAbnormal
+  // Saat perangkat nonaktif/bermasalah, coba pakai cache dari kondisi valid terakhir
+  const lastValidCacheKey = (isAbnormal && currentLastValid && ispuMode === 'realtime' && activeDeviceId)
+    ? `rt_${activeDeviceId}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
+    : null
+
+  const activeAiData = activeDeviceId
     ? (ispuMode === 'regulatory'
         ? ((activeDeviceId ? initialAiData?.[activeDeviceId] : null) || (activeData?.id ? initialAiData?.[activeData.id] : null) || aiDataCache[cacheKey] || null)
-        : (aiDataCache[cacheKey] || null))
+        : (aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || (activeDeviceId ? initialAiData?.[activeDeviceId] : null) || null))
     : null
 
   // Cek apakah data AI untuk kondisi ini sudah ada
   const hasCachedRecs = ispuMode === 'regulatory'
     ? ((activeDeviceId ? !!initialAiData?.[activeDeviceId] : false) || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
-    : !!aiDataCache[cacheKey]
+    : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null))
 
   // Cek apakah mode saat ini layak fetch AI
   const canFetchAi = !isAbnormal && (
