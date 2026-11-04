@@ -378,12 +378,19 @@ export default function RekomendasiMitigasiClient({
   }
 
   if (isReadingValid && currentFuzzy && activeDeviceId) {
-    lastValidMapRef.current[activeDeviceId] = {
-      fuzzyScore: currentFuzzy.score,
-      status: currentFuzzy.status as AirQualityStatus,
-      pm25: Number(sensorReadings.pm25),
-      co: Number(sensorReadings.co),
-      timestamp: timestamp || null,
+    const currentRefTime = lastValidMapRef.current[activeDeviceId]?.timestamp
+      ? new Date(lastValidMapRef.current[activeDeviceId].timestamp!).getTime()
+      : 0
+    const incomingTime = timestamp ? new Date(timestamp).getTime() : 0
+
+    if (incomingTime >= currentRefTime) {
+      lastValidMapRef.current[activeDeviceId] = {
+        fuzzyScore: currentFuzzy.score,
+        status: currentFuzzy.status as AirQualityStatus,
+        pm25: Number(sensorReadings.pm25),
+        co: Number(sensorReadings.co),
+        timestamp: timestamp || null,
+      }
     }
   } else if (activeDeviceId && !lastValidMapRef.current[activeDeviceId] && activeData && activeData.fuzzy_score > 0 && activeData.status !== 'Mengumpulkan data') {
     lastValidMapRef.current[activeDeviceId] = {
@@ -396,20 +403,26 @@ export default function RekomendasiMitigasiClient({
   }
 
   const currentLastValid = activeDeviceId ? lastValidMapRef.current[activeDeviceId] : null
+  const lastValidIsNewer = !!(
+    currentLastValid?.timestamp &&
+    timestamp &&
+    new Date(currentLastValid.timestamp).getTime() > new Date(timestamp).getTime()
+  )
+
   const effectiveTimestamp = ispuMode === 'realtime'
-    ? ((!isReadingValid && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+    ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
     : (activeData?.created_at || timestamp || null)
   const formattedTime = formatWibTime(effectiveTimestamp)
 
   // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (isAbnormal
+    ? (isAbnormal || lastValidIsNewer
         ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
         : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0)))
     : (activeData?.fuzzy_score ?? 0)
 
   const normalStatus: AirQualityStatus = ispuMode === 'realtime'
-    ? (isAbnormal
+    ? (isAbnormal || lastValidIsNewer
         ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
         : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data')))
     : (activeData?.status || 'Mengumpulkan data')
@@ -423,7 +436,7 @@ export default function RekomendasiMitigasiClient({
     : null
 
   const cacheKey = ispuMode === 'realtime'
-    ? ((isAbnormal && lastValidCacheKey)
+    ? (((isAbnormal || lastValidIsNewer) && lastValidCacheKey)
         ? lastValidCacheKey
         : `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`)
     : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`
@@ -440,7 +453,7 @@ export default function RekomendasiMitigasiClient({
 
   const activeAiData = activeDeviceId
     ? (ispuMode === 'realtime'
-        ? ((isAbnormal && lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)
+        ? (((isAbnormal || lastValidIsNewer) && lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)
             || aiDataCache[cacheKey]
             || (activeDeviceId ? initialAiData?.[activeDeviceId] : null)
             || null)

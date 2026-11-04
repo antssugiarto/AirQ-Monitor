@@ -272,12 +272,19 @@ export default function WeatherHero({
   }
 
   if (isReadingValid && currentFuzzy && device?.id) {
-    lastValidMapRef.current[device.id] = {
-      fuzzyScore: currentFuzzy.score,
-      status: currentFuzzy.status as AirQualityStatus,
-      pm25: Number(sensorReadings.pm25),
-      co: Number(sensorReadings.co),
-      timestamp: dataTimestamp || null,
+    const currentRefTime = lastValidMapRef.current[device.id]?.timestamp
+      ? new Date(lastValidMapRef.current[device.id].timestamp!).getTime()
+      : 0
+    const incomingTime = dataTimestamp ? new Date(dataTimestamp).getTime() : 0
+
+    if (incomingTime >= currentRefTime) {
+      lastValidMapRef.current[device.id] = {
+        fuzzyScore: currentFuzzy.score,
+        status: currentFuzzy.status as AirQualityStatus,
+        pm25: Number(sensorReadings.pm25),
+        co: Number(sensorReadings.co),
+        timestamp: dataTimestamp || null,
+      }
     }
   } else if (device?.id && !lastValidMapRef.current[device.id] && effectiveData && effectiveData.fuzzy_score > 0 && effectiveData.status !== 'Mengumpulkan data') {
     lastValidMapRef.current[device.id] = {
@@ -290,15 +297,20 @@ export default function WeatherHero({
   }
 
   const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
+  const lastValidIsNewer = !!(
+    currentLastValid?.timestamp &&
+    dataTimestamp &&
+    new Date(currentLastValid.timestamp).getTime() > new Date(dataTimestamp).getTime()
+  )
 
   const activeFuzzyScore = ispuMode === 'realtime'
-    ? (isAbnormal
+    ? (isAbnormal || lastValidIsNewer
         ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
         : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0)))
     : (effectiveData?.fuzzy_score ?? 0)
 
   const activeStatus = ispuMode === 'realtime'
-    ? (isAbnormal
+    ? (isAbnormal || lastValidIsNewer
         ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
         : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data')))
     : (effectiveData?.status ?? 'Mengumpulkan data')
@@ -456,19 +468,19 @@ export default function WeatherHero({
 
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
   const effectivePm25 = ispuMode === 'realtime'
-    ? (isReadingValid
+    ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.pm25)
         : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
     : (effectiveData?.sensor_readings?.pm25 != null ? Number(effectiveData.sensor_readings.pm25) : null)
 
   const effectiveCo = ispuMode === 'realtime'
-    ? (isReadingValid
+    ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.co)
         : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
     : (effectiveData?.sensor_readings?.co != null ? Number(effectiveData.sensor_readings.co) : null)
 
   const effectiveTimestamp = ispuMode === 'realtime'
-    ? ((!isReadingValid && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+    ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
     : (effectiveData?.created_at || timestamp || null)
 
   const formattedTime = formatWibTime(effectiveTimestamp)

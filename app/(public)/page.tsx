@@ -39,6 +39,30 @@ export default async function HomePage() {
 
   const deviceIds = (devices || []).map(d => d.id)
   const initialLastValidReadings = await loadLastValidReadings(supabase, deviceIds)
+
+  // Sinkronkan pembacaan realtime terbaru ke recentResults untuk SSR
+  if (recentResults && initialLastValidReadings) {
+    for (const r of recentResults) {
+      const latest = initialLastValidReadings[r.device_id]
+      if (latest && latest.timestamp) {
+        const currentReadingTime = r.sensor_readings?.created_at
+          ? new Date(r.sensor_readings.created_at).getTime()
+          : 0
+        const latestReadingTime = new Date(latest.timestamp).getTime()
+        if (latestReadingTime > currentReadingTime) {
+          r.sensor_readings = {
+            id: r.sensor_readings?.id || `sr-${latestReadingTime}`,
+            device_id: latest.deviceId,
+            pm25: latest.pm25,
+            co: latest.co,
+            created_at: latest.timestamp,
+            recorded_at: latest.timestamp,
+          } as any
+        }
+      }
+    }
+  }
+
   const initialAiData = await loadInitialAiData(supabase, recentResults, initialLastValidReadings)
 
   return (
