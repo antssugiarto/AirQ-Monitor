@@ -224,13 +224,6 @@ void connectWiFi() {
   delay(100);
 
   WiFi.mode(WIFI_STA);
-  IPAddress local_IP(192, 168, 1, 200);
-  IPAddress gateway(192, 168, 1, 1);
-  IPAddress subnet(255, 255, 255, 0);
-  IPAddress primaryDNS(8, 8, 8, 8);
-  IPAddress secondaryDNS(1, 1, 1, 1);
-  WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS);
-
   WiFi.setAutoReconnect(true);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.setOutputPower(18.0f);
