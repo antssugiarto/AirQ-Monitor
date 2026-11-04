@@ -223,7 +223,7 @@ export default function WeatherHero({
 
   const sensorReadings = effectiveData?.sensor_readings
   const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
-  const dataTimestamp = effectiveData?.created_at || sensorReadings?.created_at
+  const dataTimestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || effectiveData?.created_at) : (effectiveData?.created_at || sensorReadings?.created_at))
 
   const deviceOperationalStatus = useMemo(() => {
     return getDeviceOperationalStatus(device, sensorReadings?.created_at || dataTimestamp)
@@ -334,13 +334,13 @@ export default function WeatherHero({
     : null
 
   const conditionKey = ispuMode === 'realtime'
-    ? ((isAbnormal && lastValidConditionKey)
+    ? (((isAbnormal || lastValidIsNewer) && lastValidConditionKey)
         ? lastValidConditionKey
         : `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`)
     : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`
 
   const hasCachedRecs = ispuMode === 'realtime'
-    ? (isAbnormal
+    ? ((isAbnormal || lastValidIsNewer)
         ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[device.id])
         : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)))
     : (!!regulatoryAiRecs || !!aiDataCache[conditionKey])
@@ -453,7 +453,7 @@ export default function WeatherHero({
   }
 
   const activeAiRecs = ispuMode === 'realtime'
-    ? ((isAbnormal && lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
+    ? (((isAbnormal || lastValidIsNewer) && lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
         ?? aiDataCache[conditionKey]
         ?? (device?.id ? (initialAiData?.[device.id]?.recommendations ?? null) : null)
         ?? null)
@@ -466,7 +466,7 @@ export default function WeatherHero({
 
   const currentStatusText = activeStatus
 
-  const timestamp = effectiveData?.created_at || sensorReadings?.created_at
+  const timestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || effectiveData?.created_at) : (effectiveData?.created_at || sensorReadings?.created_at))
   const effectivePm25 = ispuMode === 'realtime'
     ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.pm25)

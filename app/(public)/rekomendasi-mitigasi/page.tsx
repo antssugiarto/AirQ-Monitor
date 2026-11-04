@@ -55,6 +55,9 @@ export default async function RekomendasiPage() {
           : 0
         const latestReadingTime = new Date(latest.timestamp).getTime()
         if (latestReadingTime > currentReadingTime) {
+          r.fuzzy_score = latest.fuzzyScore
+          r.status = latest.status
+          r.created_at = latest.timestamp
           r.sensor_readings = {
             id: r.sensor_readings?.id || `sr-${latestReadingTime}`,
             device_id: latest.deviceId,

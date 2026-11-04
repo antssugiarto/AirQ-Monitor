@@ -3,8 +3,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus, RealtimeSensorPayload } from '@/types'
-import { createClient } from '@/lib/supabase/client'
+import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
 import { getStatusColorHex } from '@/lib/utils/colors'
 import { getDeviceOperationalStatus } from '@/lib/utils/deviceStatus'
@@ -118,58 +117,6 @@ export default function RekomendasiMitigasiClient({
       }
     }
   }, [effectiveActiveDeviceId, currentActiveId, latestDataMap, propsOnDeviceChange])
-
-  const supabase = useMemo(() => createClient(), [])
-
-  useEffect(() => {
-    const channel = supabase
-      .channel('dashboard:realtime')
-      .on('broadcast', { event: 'sensor_update' }, ({ payload }: { payload: RealtimeSensorPayload }) => {
-        if (!payload?.deviceId) return
-        const nowIso = new Date().toISOString()
-        setLiveDevices(prev => prev.map(d => {
-          if (d.id === payload.deviceId) {
-            return {
-              ...d,
-              is_active: payload.status === 'Nonaktif' ? false : true,
-              last_seen_at: payload.status === 'Nonaktif' ? d.last_seen_at : (payload.reading?.created_at || nowIso),
-              sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
-              sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
-            }
-          }
-          return d
-        }))
-
-        if (payload.result) {
-          setLiveResults(prev => {
-            const existingIdx = prev.findIndex(item => item.device_id === payload.deviceId)
-            if (existingIdx === -1) {
-              const newItem = {
-                ...payload.result,
-                device_id: payload.deviceId,
-                sensor_readings: payload.reading || payload.result?.sensor_readings,
-              } as AirQualityResultWithReading
-              return [newItem, ...prev].slice(0, 100)
-            }
-            return prev.map((item, idx) => {
-              if (idx === existingIdx) {
-                return {
-                  ...item,
-                  ...payload.result,
-                  sensor_readings: payload.reading || item.sensor_readings || payload.result?.sensor_readings,
-                }
-              }
-              return item
-            })
-          })
-        }
-      })
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-  }, [supabase])
 
   const activeDeviceId = effectiveActiveDeviceId || currentActiveId
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 })
@@ -333,7 +280,7 @@ export default function RekomendasiMitigasiClient({
 
   const sensorReadings = activeData?.sensor_readings
   const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
-  const timestamp = activeData?.created_at || sensorReadings?.created_at
+  const timestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || activeData?.created_at) : (activeData?.created_at || sensorReadings?.created_at))
 
   const deviceOperationalStatus = useMemo(() => {
     return getDeviceOperationalStatus(activeDevice, sensorReadings?.created_at || timestamp)
@@ -562,13 +509,13 @@ export default function RekomendasiMitigasiClient({
 
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
   const effectivePm25 = ispuMode === 'realtime'
-    ? (isReadingValid
+    ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.pm25)
         : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
     : (activeData?.sensor_readings?.pm25 != null ? Number(activeData.sensor_readings.pm25) : null)
 
   const effectiveCo = ispuMode === 'realtime'
-    ? (isReadingValid
+    ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.co)
         : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
     : (activeData?.sensor_readings?.co != null ? Number(activeData.sensor_readings.co) : null)
