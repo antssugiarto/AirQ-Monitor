@@ -14,8 +14,9 @@ import { insertAirQualityResult } from '@/repositories/air-quality'
 import { sendAdminNotification } from '@/services/notification'
 import { sendPublicPushNotification, shouldSendPublicPush } from '@/services/push'
 import { broadcastSensorUpdate } from '@/services/realtime'
+import { DEVICE_OFFLINE_THRESHOLD_MS } from '@/lib/utils/deviceStatus'
 
-const OFFLINE_THRESHOLD_MS = 15 * 1000
+const OFFLINE_THRESHOLD_MS = DEVICE_OFFLINE_THRESHOLD_MS
 const SENSOR_DEAD_THRESHOLD = 0
 export const SENSOR_PM25_MAX_THRESHOLD = 2000
 export const SENSOR_CO_MAX_THRESHOLD = 200000
@@ -191,7 +192,7 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
   if (shouldNotify) {
     const lastSeenTime = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0
     const offlineDurationMs = Date.now() - lastSeenTime
-    if (offlineDurationMs > 60 * 1000 && !forceNotify) {
+    if (offlineDurationMs > 5 * 60 * 1000 && !forceNotify) {
       return { device, status: 'Nonaktif' as DeviceStatus, statusChanged: false }
     }
 

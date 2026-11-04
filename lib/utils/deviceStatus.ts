@@ -1,5 +1,7 @@
 import { Device, DeviceStatus } from '@/types'
 
+export const DEVICE_OFFLINE_THRESHOLD_MS = 45 * 1000
+
 export function isDeviceOnline(device?: Device | null, latestReadingTime?: string | null): boolean {
   if (!device) return false
 
@@ -12,8 +14,8 @@ export function isDeviceOnline(device?: Device | null, latestReadingTime?: strin
 
   if (mostRecentTime === 0) return false
 
-  // Jika ada pembacaan atau ping dalam 15 detik terakhir, perangkat sedang online
-  return (Date.now() - mostRecentTime < 15 * 1000)
+  // Jika ada pembacaan atau ping dalam 45 detik terakhir, perangkat sedang online
+  return (Date.now() - mostRecentTime < DEVICE_OFFLINE_THRESHOLD_MS)
 }
 
 export function getDeviceOperationalStatus(device?: Device | null, latestReadingTime?: string | null): DeviceStatus {

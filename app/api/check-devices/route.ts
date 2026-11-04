@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { setDeviceOffline } from '@/services/sensor'
+import { DEVICE_OFFLINE_THRESHOLD_MS } from '@/lib/utils/deviceStatus'
 
-const OFFLINE_THRESHOLD_MS = 12 * 1000
 const MIN_CHECK_INTERVAL_MS = 2000
 
 let lastCheckTimestamp = 0
@@ -32,7 +32,7 @@ async function checkOfflineDevices() {
 
   for (const device of devices) {
     const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).getTime() : 0
-    const isOffline = (now - lastSeen) > OFFLINE_THRESHOLD_MS
+    const isOffline = (now - lastSeen) > DEVICE_OFFLINE_THRESHOLD_MS
 
     if (isOffline) {
       await setDeviceOffline(device.id)

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Device, Location, DeviceStatus } from '@/types'
+import { DEVICE_OFFLINE_THRESHOLD_MS } from '@/lib/utils/deviceStatus'
 import {
   Plus, Trash2, Eye, Pencil, Save,
   Search, ChevronLeft, ChevronRight,
@@ -120,7 +121,7 @@ function AddDeviceModal({ onClose, onAdded, locations }: { onClose: () => void; 
 function DetailModal({ device, onClose }: { device: DeviceWithLocation; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const online = device.is_active !== false && (device.last_seen_at
-    ? new Date().getTime() - new Date(device.last_seen_at).getTime() < 15 * 1000
+    ? new Date().getTime() - new Date(device.last_seen_at).getTime() < DEVICE_OFFLINE_THRESHOLD_MS
     : false)
 
   const handleCopy = () => {
@@ -370,7 +371,7 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
   const isOnline = (dev: DeviceWithLocation) => {
     if (dev.is_active === false) return false
     if (!dev.last_seen_at) return false
-    return new Date().getTime() - new Date(dev.last_seen_at).getTime() < 15 * 1000
+    return new Date().getTime() - new Date(dev.last_seen_at).getTime() < DEVICE_OFFLINE_THRESHOLD_MS
   }
 
   const getDeviceStatus = (dev: DeviceWithLocation): DeviceStatus => {

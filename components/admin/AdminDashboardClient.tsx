@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { DeviceStatus, NotificationLog } from '@/types'
+import { DEVICE_OFFLINE_THRESHOLD_MS } from '@/lib/utils/deviceStatus'
 import UnreadNotifWidget, { NotifItem } from '@/components/admin/UnreadNotifWidget'
 
 export type DeviceSummary = {
@@ -18,7 +19,7 @@ export type DeviceSummary = {
 function isOnline(device: DeviceSummary): boolean {
   if (device.is_active === false) return false
   if (!device.last_seen_at) return false
-  return Date.now() - new Date(device.last_seen_at).getTime() < 15 * 1000
+  return Date.now() - new Date(device.last_seen_at).getTime() < DEVICE_OFFLINE_THRESHOLD_MS
 }
 
 function getDeviceStatus(device: DeviceSummary): DeviceStatus {

@@ -249,14 +249,22 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
   const nowTs = Date.now()
   const lastAlert = lastAdminAlertRecord.get(p.deviceId)
 
-  // Cegah notifikasi duplikat status yang sama dalam 30 detik
-  if (lastAlert && lastAlert.status === p.status && (nowTs - lastAlert.timestamp) < 30_000) {
-    return
+  // Cegah spam notifikasi dan flapping status perangkat:
+  // 1. Status identik diabaikan dalam 60 detik
+  // 2. Pergantian status terlalu cepat (misal Aktif <-> Nonaktif berulang) diabaikan dalam 30 detik
+  if (lastAlert) {
+    const elapsed = nowTs - lastAlert.timestamp
+    if (lastAlert.status === p.status && elapsed < 60_000) {
+      return
+    }
+    if (elapsed < 30_000) {
+      return
+    }
   }
 
   lastAdminAlertRecord.set(p.deviceId, { status: p.status, timestamp: nowTs })
 
-  // Simpan log notifikasi in-app untuk pembaruan realtime panel admin
+  // Simpan satu log notifikasi in-app untuk pembaruan realtime panel admin
   await insertNotificationLog({
     device_id:        p.deviceId,
     channel:          'email',
@@ -282,16 +290,9 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
 
     if (p.telegramChatId) {
       tasks.push(
-        sendAdminTelegram(p).then(async (telegramSuccess) => {
-          await insertNotificationLog({
-            device_id:        p.deviceId,
-            channel:          'telegram',
-            status_triggered: p.status,
-            message:          p.message,
-            is_success:       telegramSuccess,
-          }).catch(err => console.error('[notification] Gagal log telegram:', err))
-        }).catch(err => {
+        sendAdminTelegram(p).catch(err => {
           console.error('[notification] Gagal kirim Telegram:', err)
+          return false
         })
       )
     }
