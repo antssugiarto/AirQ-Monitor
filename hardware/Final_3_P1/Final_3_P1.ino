@@ -1,5 +1,6 @@
 #include <Wire.h>
 #include <math.h>
+#include <user_interface.h>
 #include <ESP8266WiFi.h>
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
@@ -114,6 +115,8 @@ void calibrateBaseline() {
 
   for (int s = WARMUP_TIME_MS / 1000; s > 0; s--) {
     delay(1000);
+    yield();
+    ESP.wdtFeed();
   }
 
   for (int i = 0; i < BASELINE_SAMPLES; i++) {
@@ -131,6 +134,8 @@ void calibrateBaseline() {
     }
 
     delay(1000);
+    yield();
+    ESP.wdtFeed();
   }
 
   pmBaselineVoltage = (countPM > 0) ? (sumPM / countPM) : 0.0f;
@@ -222,12 +227,13 @@ void connectWiFi() {
   IPAddress local_IP(192, 168, 1, 200);
   IPAddress gateway(192, 168, 1, 1);
   IPAddress subnet(255, 255, 255, 0);
-  IPAddress primaryDNS(192, 168, 1, 1);
-  IPAddress secondaryDNS(8, 8, 8, 8);
+  IPAddress primaryDNS(8, 8, 8, 8);
+  IPAddress secondaryDNS(1, 1, 1, 1);
   WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS);
 
   WiFi.setAutoReconnect(true);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
+  WiFi.setOutputPower(18.0f);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   unsigned long startAttempt = millis();
@@ -275,9 +281,11 @@ void sendDataToServer() {
   payload += "}";
 
   yield();
-  http.POST(payload);
-  yield();
   ESP.wdtFeed();
+  ESP.wdtDisable();
+  http.POST(payload);
+  ESP.wdtEnable(WDTO_8S);
+  yield();
 
   http.end();
   secureClient->stop();
@@ -285,6 +293,8 @@ void sendDataToServer() {
 }
 
 void setup() {
+  system_update_cpu_freq(160);
+
   pinMode(PM_LED_PIN,     OUTPUT);
   pinMode(GREEN_LED_PIN,  OUTPUT);
   pinMode(YELLOW_LED_PIN, OUTPUT);
