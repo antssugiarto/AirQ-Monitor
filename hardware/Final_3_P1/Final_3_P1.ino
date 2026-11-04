@@ -34,7 +34,8 @@ const float MQ7_MIN_VALID_VOLTAGE = 0.35f;
 const float MQ7_MAX_VALID_VOLTAGE = 4.00f;
 
 const float CO_DISPLAY_BASELINE_PPM = 0.48f;
-const float CO_RESPONSE_EXPONENT    = 30.0f;
+const float CO_BASELINE_RATIO_MAX   = 1.25f;
+const float CO_RESPONSE_EXPONENT    = 7.0f;
 const float CO_MAX_UG_M3            = 200000.0f;
 
 const unsigned long WARMUP_TIME_MS        = 30000UL;
@@ -189,11 +190,11 @@ void updateCO(float mqVoltage) {
     return;
   }
 
-  if (ratio <= 1.0f) {
+  if (ratio <= CO_BASELINE_RATIO_MAX) {
     coValuePPM = CO_DISPLAY_BASELINE_PPM * ratio;
     if (coValuePPM < 0.20f) coValuePPM = 0.20f;
   } else {
-    float calcPPM = CO_DISPLAY_BASELINE_PPM * powf(ratio, CO_RESPONSE_EXPONENT);
+    float calcPPM = (CO_DISPLAY_BASELINE_PPM * CO_BASELINE_RATIO_MAX) * powf(ratio / CO_BASELINE_RATIO_MAX, CO_RESPONSE_EXPONENT);
     if (calcPPM > (CO_MAX_UG_M3 / CO_UG_M3_PER_PPM)) {
       calcPPM = CO_MAX_UG_M3 / CO_UG_M3_PER_PPM;
     }
