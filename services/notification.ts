@@ -249,9 +249,7 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
   const nowTs = Date.now()
   const lastAlert = lastAdminAlertRecord.get(p.deviceId)
 
-  // Cegah spam notifikasi dan flapping status perangkat:
-  // 1. Status identik diabaikan dalam 60 detik
-  // 2. Pergantian status terlalu cepat (misal Aktif <-> Nonaktif berulang) diabaikan dalam 30 detik
+  // Redam status flapping dan notifikasi berulang
   if (lastAlert) {
     const elapsed = nowTs - lastAlert.timestamp
     if (lastAlert.status === p.status && elapsed < 60_000) {
@@ -264,7 +262,6 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
 
   lastAdminAlertRecord.set(p.deviceId, { status: p.status, timestamp: nowTs })
 
-  // Simpan satu log notifikasi in-app untuk pembaruan realtime panel admin
   await insertNotificationLog({
     device_id:        p.deviceId,
     channel:          'email',
@@ -275,7 +272,6 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
     console.error('[notification] Gagal insert log in-app:', err)
   })
 
-  // Kirim email dan Telegram secara paralel
   try {
     const tasks: Promise<unknown>[] = []
 

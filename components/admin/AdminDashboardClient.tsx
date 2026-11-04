@@ -57,7 +57,7 @@ export default function AdminDashboardClient({
     })
   }, [devices])
 
-  // Timer interval setiap 3 detik agar status online/offline ter-update otomatis saat waktu berjalan
+  // Refresh periodik status perangkat
   useEffect(() => {
     const timer = setInterval(() => {
       setTick(t => t + 1)
@@ -65,7 +65,7 @@ export default function AdminDashboardClient({
     return () => clearInterval(timer)
   }, [])
 
-  // Supabase Realtime subscriptions untuk devices dan notification_logs
+  // Langganan realtime devices dan notification_logs
   useEffect(() => {
     const channel = supabase
       .channel('admin-dashboard-realtime')

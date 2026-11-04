@@ -291,7 +291,6 @@ export default function WeatherHero({
 
   const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
 
-  // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
   const activeFuzzyScore = ispuMode === 'realtime'
     ? (isAbnormal
         ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
@@ -441,8 +440,6 @@ export default function WeatherHero({
     )
   }
 
-  // Gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
-  // Saat isAbnormal, tetap pisahkan antara Waktu Nyata dan Regulasi
   const activeAiRecs = ispuMode === 'realtime'
     ? ((isAbnormal && lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
         ?? aiDataCache[conditionKey]

@@ -37,7 +37,6 @@ export default function DeviceNotifToast() {
   queueRef.current                          = queue
   const deviceNamesCache                    = useRef<Record<string, string>>({})
 
-  // Prefetch nama perangkat saat mount agar lookup 0ms
   useEffect(() => {
     supabase.from('devices').select('id, name').then(({ data }) => {
       if (data) {
@@ -48,7 +47,6 @@ export default function DeviceNotifToast() {
     })
   }, [supabase])
 
-  // Tutup toast dengan transisi balikan (fade-down 200ms sama persis seperti modal)
   const closeToast = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
@@ -61,21 +59,18 @@ export default function DeviceNotifToast() {
     }, 200)
   }, [])
 
-  // Tambah notifikasi baru ke antrean
   const enqueueNotif = useCallback((notif: ToastNotif) => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current)
       closeTimerRef.current = null
     }
     setQueue(prev => {
-      // Hindari duplikasi ID yang sama
       if (prev.some(item => item.id === notif.id)) return prev
       return [...prev, notif]
     })
     setMounted(true)
   }, [])
 
-  // Masukkan ke DOM, lalu jalankan animasi masuk (fade-up cepat 200ms sama persis seperti modal)
   useEffect(() => {
     if (mounted) {
       const timer = setTimeout(() => setIsOpen(true), 20)
@@ -83,22 +78,17 @@ export default function DeviceNotifToast() {
     }
   }, [mounted])
 
-  // Rotasi konten berkala dan tutup otomatis
   useEffect(() => {
     if (!isOpen || queue.length === 0) return
 
-    // Setiap notifikasi ditampilkan selama 5 detik
     timerRef.current = setTimeout(() => {
-      // Jika masih ada notifikasi berikutnya dalam antrean
       if (currentIdx + 1 < queueRef.current.length) {
-        // Transisi fade-up hanya pada konten pesan (popup tetap ada di tempat)
         setContentFading(true)
         setTimeout(() => {
           setCurrentIdx(prev => prev + 1)
           setContentFading(false)
         }, 200)
       } else {
-        // Semua notifikasi dalam antrean sudah selesai ditampilkan -> tutup dengan animasi balikan
         closeToast()
       }
     }, 5000)
@@ -108,7 +98,6 @@ export default function DeviceNotifToast() {
     }
   }, [isOpen, currentIdx, closeToast])
 
-  // Berlangganan log notifikasi baru via Supabase Realtime
   useEffect(() => {
     const channel = supabase
       .channel('device-notif-toast')
@@ -118,7 +107,7 @@ export default function DeviceNotifToast() {
           event:  'INSERT',
           schema: 'public',
           table:  'notification_logs',
-          filter: 'channel=eq.email', // 1 kali per event
+          filter: 'channel=eq.email',
         },
         (payload) => {
           const log = payload.new as NotificationLog
@@ -132,10 +121,8 @@ export default function DeviceNotifToast() {
             created_at:       log.created_at,
           }
 
-          // Segera tampilkan notifikasi tanpa menunggu query DB sekunder (0 delay)
           enqueueNotif(notif)
 
-          // Jika nama belum ada di cache, query di latar belakang dan perbarui item
           if (log.device_id && !cachedName) {
             supabase
               .from('devices')

@@ -215,18 +215,14 @@ export async function processSensorData(params: SensorInput) {
   if (!device) throw new Error('Device not found')
 
   const wasInactive = !device.is_active
-
-  // 1. Cek apakah perangkat sebelumnya offline di database
   const wasOffline = wasInactive || !device.last_seen_at
 
-  // 2. Hitung status kesehatan sensor dari pembacaan
   const { status, pm25Status, coStatus, message } = computeDeviceStatus(params.pm25, params.co)
 
-  // 3. Deteksi perubahan status untuk notifikasi admin
   const prevPm25Status = device.sensor_pm25_status ?? 'Aktif'
   const prevCoStatus   = device.sensor_co_status   ?? 'Aktif'
   const prevStatus: DeviceStatus =
-    wasOffline                                          ? 'Nonaktif' :
+    wasOffline                                                         ? 'Nonaktif' :
     (prevPm25Status === 'Bermasalah' || prevCoStatus === 'Bermasalah') ? 'Bermasalah' :
     'Aktif'
 
@@ -234,7 +230,6 @@ export async function processSensorData(params: SensorInput) {
   const nowIso = new Date().toISOString()
   const supabase = createAdminClient()
 
-  // Perbarui status operasional perangkat pada database
   await supabase
     .from('devices')
     .update({
@@ -250,7 +245,7 @@ export async function processSensorData(params: SensorInput) {
   device.sensor_pm25_status = pm25Status
   device.sensor_co_status = coStatus
 
-  // Siarkan status ke UI secara instan melalui channel persisten
+  // Broadcast realtime ke klien
   const instantRealtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
   const instantRealtimeResult = {
     fuzzy_score:        instantRealtimeFuzzy.score,
@@ -274,7 +269,6 @@ export async function processSensorData(params: SensorInput) {
     twentyFourHourAverage: null,
   }).catch(err => console.error('[sensor] Early broadcast error:', err))
 
-  // Kirim notifikasi jika status perangkat berubah
   if (statusChanged) {
     const notifMessage = status === 'Aktif'
       ? 'Perangkat aktif. Semua sensor berfungsi normal.'
@@ -291,9 +285,8 @@ export async function processSensorData(params: SensorInput) {
     }).catch(err => console.error('[sensor] Gagal kirim notif admin:', err))
   }
 
-  // Gunakan data valid terakhir saat kondisi sensor bermasalah
+  // Gunakan data valid terakhir jika sensor bermasalah
   if (status === 'Bermasalah') {
-    // Ambil data kualitas udara regulasi terakhir yang tercatat di database
     const { data: latestRegulatoryResult } = await supabase
       .from('air_quality_results')
       .select('*, sensor_readings(*)')

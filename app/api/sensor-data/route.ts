@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { processSensorData, setDeviceOffline } from '@/services/sensor'
 
-// POST: Menerima data sensor dari ESP8266 atau Simulator
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
@@ -14,7 +13,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Penanganan simulasi perangkat Nonaktif (Off)
     if (device_status === 'Nonaktif' || device_status === 'Non Aktif' || device_active === false) {
       const offlineResult = await setDeviceOffline(device_id, true)
       return NextResponse.json(
@@ -34,7 +32,6 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Tangani jika perangkat mengirim "N/A", null, string numerik, atau sensor mati
     const parseSensorVal = (val: unknown): number => {
       if (val === null || val === undefined || val === 'N/A' || val === 'null' || val === 'NaN') return 0
       if (typeof val === 'number') return isNaN(val) ? 0 : val
@@ -48,7 +45,6 @@ export async function POST(req: NextRequest) {
     const numPm25 = parseSensorVal(pm25)
     const numCo   = parseSensorVal(co)
 
-    // Panggil service untuk proses data (simpan raw data, fuzzy logic, notifikasi, log)
     const result = await processSensorData({
       device_id,
       pm25: numPm25,
@@ -70,10 +66,9 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET: Informasi bahwa endpoint ini hanya menerima POST
 export async function GET() {
   return NextResponse.json(
-    { message: 'Endpoint ini hanya menerima metode POST dari ESP8266.' },
+    { message: 'Endpoint ini hanya menerima metode POST.' },
     { status: 405 }
   )
 }

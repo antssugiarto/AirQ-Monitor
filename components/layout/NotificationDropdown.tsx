@@ -86,7 +86,6 @@ export default function NotificationDropdown({ notifications: initialNotificatio
     return () => document.removeEventListener("mousedown", handleOutsideClick)
   }, [])
 
-  // Supabase Realtime: prepend notif baru ke list secara instan
   useEffect(() => {
     const channel = supabase
       .channel('notif-dropdown')
@@ -107,10 +106,8 @@ export default function NotificationDropdown({ notifications: initialNotificatio
             devices: cachedName ? { name: cachedName } : (log.device_id ? { name: log.device_id } : null),
           }
 
-          // Segera tambahkan ke list notifikasi (0 delay)
           setNotifications(prev => [enriched, ...prev].slice(0, 20))
 
-          // Ambil nama device jika belum ada di cache
           if (log.device_id && !cachedName) {
             supabase.from('devices').select('name').eq('id', log.device_id).single().then(({ data }) => {
               if (data?.name) {

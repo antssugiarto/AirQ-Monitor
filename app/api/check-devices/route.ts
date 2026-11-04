@@ -10,7 +10,6 @@ let lastCheckTimestamp = 0
 async function checkOfflineDevices() {
   const now = Date.now()
 
-  // Batasi eksekusi kueri minimal 2 detik agar efisien dan tidak membebani database
   if (now - lastCheckTimestamp < MIN_CHECK_INTERVAL_MS) {
     return { checked: 0, offlineCount: 0, throttled: true }
   }
@@ -18,7 +17,6 @@ async function checkOfflineDevices() {
 
   const supabase = createAdminClient()
 
-  // Ambil semua perangkat yang masih berstatus is_active = true
   const { data: devices } = await supabase
     .from('devices')
     .select('id, name, last_seen_at, is_active')

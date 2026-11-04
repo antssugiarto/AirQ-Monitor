@@ -44,7 +44,7 @@ function saveReadIds(ids: Set<string>): void {
   window.dispatchEvent(new Event('storage'))
 }
 
-export default function HalamanNotifikasi({ initialLogs }: { initialLogs: NotifLog[] }) {
+export default function NotificationsClient({ initialLogs }: { initialLogs: NotifLog[] }) {
   const [logs, setLogs]         = useState<NotifLog[]>(initialLogs)
   const [search, setSearch]     = useState('')
   const [currentPage, setPage]  = useState(1)

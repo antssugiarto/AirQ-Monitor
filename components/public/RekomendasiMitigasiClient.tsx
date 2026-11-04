@@ -341,7 +341,6 @@ export default function RekomendasiMitigasiClient({
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
-  // Sensor dianggap bermasalah jika statusnya Bermasalah atau angka pembacaan melampaui batas wajar
   const isSensorProblematic = deviceOperationalStatus === 'Bermasalah' ||
     activeDevice?.sensor_pm25_status === 'Bermasalah' ||
     activeDevice?.sensor_co_status === 'Bermasalah' ||
@@ -354,14 +353,11 @@ export default function RekomendasiMitigasiClient({
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
 
-  // Selama sensor normal dan valid, evaluasi waktu nyata berjalan lancar.
   const currentFuzzy = useMemo(() => {
     if (!isReadingValid) return null
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
   }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  // Simpan nilai valid terakhir per perangkat agar saat sensor bermasalah atau nonaktif,
-  // sistem tetap menampilkan nilai terakhir saat normal (termasuk saat refresh atau ganti perangkat).
   const lastValidMapRef = useRef<Record<string, {
     fuzzyScore: number
     status: AirQualityStatus
@@ -370,7 +366,6 @@ export default function RekomendasiMitigasiClient({
     timestamp: string | null
   }>>({})
 
-  // Seed dari data SSR (initialLastValidReadings) jika belum ada di ref
   if (activeDeviceId && initialLastValidReadings?.[activeDeviceId] && !lastValidMapRef.current[activeDeviceId]) {
     const seed = initialLastValidReadings[activeDeviceId]
     lastValidMapRef.current[activeDeviceId] = {
@@ -455,29 +450,24 @@ export default function RekomendasiMitigasiClient({
             || null))
     : null
 
-  // Cek apakah data AI untuk kondisi ini sudah ada
   const hasCachedRecs = ispuMode === 'realtime'
     ? (isAbnormal
         ? !!(lastValidCacheKey && aiDataCache[lastValidCacheKey]) || !!(activeDeviceId && initialAiData?.[activeDeviceId])
         : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)))
     : (!!regulatoryAiData || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
 
-  // Cek apakah mode saat ini layak fetch AI
   const canFetchAi = !isAbnormal && (
     ispuMode === 'realtime'
       ? (!!activeDeviceId && normalStatus !== 'Mengumpulkan data')
       : (!!activeData?.id && activeData.status !== 'Mengumpulkan data')
   )
 
-  // State untuk melacak kunci yang sedang di-fetch (baik yang masih berjalan maupun yang baru)
   const [fetchingKeys, setFetchingKeys] = useState<Record<string, boolean>>({})
 
-  // Evaluasi apakah saat ini sedang fetching untuk cacheKey aktif
   const isFetchingRecs = canFetchAi && !hasCachedRecs && (
     fetchingKeys[cacheKey] ?? true
   )
 
-  // Mengambil narasi dan rekomendasi AI mitigasi berbasis Permen LHK No. 14/2020 (Cache-First)
   useEffect(() => {
     if (!canFetchAi || hasCachedRecs) return
     if (fetchedKeysRef.current.has(cacheKey)) return
@@ -531,12 +521,10 @@ export default function RekomendasiMitigasiClient({
   }, [cacheKey, canFetchAi, hasCachedRecs, activeData?.id, activeDeviceId, status, ispuMode, activeFuzzyScore, sensorReadings?.pm25, sensorReadings?.co])
 
   const displayNarrative = activeAiData?.narrative || defaultNarrative
-  // Gunakan rekomendasi AI jika ada, atau fallback ke aturan standar ACTIVITY_RECOMMENDATIONS
   const currentRecs = (activeAiData?.recommendations && activeAiData.recommendations[profile])
     ? activeAiData.recommendations[profile]
     : (ACTIVITY_RECOMMENDATIONS[status]?.[profile] ?? [])
 
-  // State transisi halus untuk Nilai & Status ISPU
   const currentScoreStr = status === 'Mengumpulkan data' ? '--' : activeFuzzyScore?.toFixed(0) || '--'
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(status)
