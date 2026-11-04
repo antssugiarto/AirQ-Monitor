@@ -177,7 +177,7 @@ export default function DashboardClient({
         return {
           ...d,
           is_active: payloadStatus === 'Nonaktif' ? false : true,
-          last_seen_at: nowIso,
+          last_seen_at: payloadStatus === 'Nonaktif' ? d.last_seen_at : (reading?.created_at || nowIso),
           sensor_pm25_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
           sensor_co_status: payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : d.sensor_co_status),
         }

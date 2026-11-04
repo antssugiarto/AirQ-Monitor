@@ -7,8 +7,7 @@
 const char* WIFI_SSID     = "Sianindo";
 const char* WIFI_PASSWORD = "laliikaku";
 const char* SERVER_URL    = "https://airqmonitor-id.vercel.app/api/sensor-data";
-
-const char* DEVICE_ID = "TQUI2YQR90";
+const char* DEVICE_ID     = "TQUI2YQR90";
 
 const uint8_t PM_LED_PIN     = D5;
 const uint8_t GREEN_LED_PIN  = D6;
@@ -19,10 +18,10 @@ const uint16_t ADS_MQ7_CONFIG = 0xC3E3;
 const uint16_t ADS_GP_CONFIG  = 0xD3E3;
 const float    ADS_LSB_V      = 0.000125f;
 
-const float PM_SENSITIVITY        = 0.5f;
+const float PM_SENSITIVITY        = 0.35f;
 const float PM_BASELINE_UG_M3     = 25.0f;
-const float PM_MAX_UG_M3          = 2000.0f; // Sesuai batas atas sistem (SENSOR_PM25_MAX_THRESHOLD = 2000)
-const float PM_MIN_VALID_VOLTAGE  = 0.40f;   // Batas bawah deteksi cabut (cabut = 0.2V, udara bersih = 0.6V - 0.7V)
+const float PM_MAX_UG_M3          = 2000.0f;
+const float PM_MIN_VALID_VOLTAGE  = 0.40f;
 const float PM_MAX_VALID_VOLTAGE  = 3.30f;
 
 const float MQ7_VC                = 5.0f;
@@ -31,17 +30,17 @@ const float MQ7_R0_OHM            = 1454.4f;
 const float CO_CURVE_A            = 100.0f;
 const float CO_CURVE_B            = -1.5f;
 const float CO_UG_M3_PER_PPM      = 1145.0f;
-const float MQ7_MIN_VALID_VOLTAGE = 0.45f;
-const float MQ7_MAX_VALID_VOLTAGE = 3.30f;
+const float MQ7_MIN_VALID_VOLTAGE = 0.35f;
+const float MQ7_MAX_VALID_VOLTAGE = 4.00f;
 
 const float CO_DISPLAY_BASELINE_PPM = 0.48f;
-const float CO_RESPONSE_EXPONENT    = 30.0f; // Eksponen penuh agar sensitif mendeteksi asap CO hingga 45k+
-const float CO_MAX_UG_M3            = 200000.0f; // Sesuai batas atas sistem (SENSOR_CO_MAX_THRESHOLD = 200.000 ug/m3)
+const float CO_RESPONSE_EXPONENT    = 30.0f;
+const float CO_MAX_UG_M3            = 200000.0f;
 
 const unsigned long WARMUP_TIME_MS        = 30000UL;
 const unsigned long SAMPLE_INTERVAL_MS    = 1000UL;
 const unsigned long SEND_INTERVAL_MS      = 5000UL;
-const unsigned long RECOVERY_STABILIZE_MS = 10000UL; // 10 detik jeda pemanasan ulang saat sensor dicolok kembali
+const unsigned long RECOVERY_STABILIZE_MS = 10000UL;
 const int           BASELINE_SAMPLES      = 30;
 
 float pmBaselineVoltage = 0.0f;
@@ -51,29 +50,46 @@ float pmValueUGM3 = 0.0f;
 float coValuePPM  = 0.0f;
 float coValueUGM3 = 0.0f;
 
-unsigned long recoveryStartTime = 0;
-bool isStabilizing = false;
+bool needsStabilization      = false;
+bool isStabilizing           = false;
+unsigned long stabilizeStartTime = 0;
+int invalidConsecutiveCount  = 0;
+int validConsecutiveCount    = 10;
+bool systemIsHealthy         = true;
+bool lastKnownGoodState      = true;
 
 unsigned long lastSendTime = 0;
 
 float readADSVoltage(uint16_t config) {
-  Wire.beginTransmission(ADS_ADDR);
-  Wire.write(0x01);
-  Wire.write((uint8_t)(config >> 8));
-  Wire.write((uint8_t)(config & 0xFF));
+  for (int attempt = 0; attempt < 3; attempt++) {
+    Wire.beginTransmission(ADS_ADDR);
+    Wire.write(0x01);
+    Wire.write((uint8_t)(config >> 8));
+    Wire.write((uint8_t)(config & 0xFF));
+    if (Wire.endTransmission() != 0) {
+      delay(1);
+      continue;
+    }
 
-  if (Wire.endTransmission() != 0) return NAN;
+    delay(3);
 
-  delay(3);
+    Wire.beginTransmission(ADS_ADDR);
+    Wire.write(0x00);
+    if (Wire.endTransmission() != 0) {
+      delay(1);
+      continue;
+    }
 
-  Wire.beginTransmission(ADS_ADDR);
-  Wire.write(0x00);
-
-  if (Wire.endTransmission() != 0) return NAN;
-  if (Wire.requestFrom(ADS_ADDR, (uint8_t)2) != 2) return NAN;
-
-  uint16_t rawBits = ((uint16_t)Wire.read() << 8) | (uint16_t)Wire.read();
-  return (float)((int16_t)rawBits) * ADS_LSB_V;
+    if (Wire.requestFrom((uint8_t)ADS_ADDR, (uint8_t)2) == 2) {
+      uint16_t rawBits = ((uint16_t)Wire.read() << 8) | (uint16_t)Wire.read();
+      float voltage = (float)((int16_t)rawBits) * ADS_LSB_V;
+      if (voltage > 0.05f || attempt == 2) {
+        return voltage;
+      }
+    }
+    delay(1);
+  }
+  return NAN;
 }
 
 float readPMVoltage() {
@@ -95,18 +111,9 @@ void calibrateBaseline() {
   int countPM = 0;
   int countCO = 0;
 
-  Serial.println();
-  Serial.println("Pemanasan sensor:");
-
   for (int s = WARMUP_TIME_MS / 1000; s > 0; s--) {
-    Serial.print("Pemanasan: ");
-    Serial.print(s);
-    Serial.println(" detik");
     delay(1000);
   }
-
-  Serial.println();
-  Serial.println("Mengambil baseline...");
 
   for (int i = 0; i < BASELINE_SAMPLES; i++) {
     float pmVoltage = readPMVoltage();
@@ -122,49 +129,19 @@ void calibrateBaseline() {
       countCO++;
     }
 
-    Serial.print("Baseline ");
-    Serial.print(i + 1);
-    Serial.print("/");
-    Serial.println(String(BASELINE_SAMPLES));
     delay(1000);
   }
 
   pmBaselineVoltage = (countPM > 0) ? (sumPM / countPM) : 0.0f;
   coBaselineVoltage = (countCO > 0) ? (sumCO / countCO) : NAN;
 
-  Serial.println();
-  Serial.println("--- Baseline ---");
-  Serial.print("PM baseline voltage: ");
-  Serial.print(pmBaselineVoltage, 4);
-  Serial.println(" V");
-
-  Serial.print("MQ-7 baseline voltage: ");
-  if (isfinite(coBaselineVoltage)) {
-    Serial.print(coBaselineVoltage, 4);
-    Serial.println(" V");
-  } else {
-    Serial.println("GAGAL");
-  }
-
-  Serial.print("MQ-7 R0: ");
-  Serial.print(MQ7_R0_OHM, 1);
-  Serial.println(" ohm");
-
-  if (countPM == 0 || countCO == 0) {
-    Serial.println("PERINGATAN: Baseline salah satu sensor gagal.");
-  }
-
-  // Langsung set LED hijau jika kedua baseline berhasil
   if (countPM > 0 && countCO > 0) {
     digitalWrite(GREEN_LED_PIN, HIGH);
     digitalWrite(YELLOW_LED_PIN, LOW);
-    Serial.println("Status: NORMAL (LED HIJAU)");
   } else {
-    Serial.println("Status: BERMASALAH (LED KUNING)");
+    digitalWrite(GREEN_LED_PIN, LOW);
+    digitalWrite(YELLOW_LED_PIN, HIGH);
   }
-
-  Serial.println("Sistem mulai.");
-  Serial.println();
 }
 
 void updatePM(float pmVoltage) {
@@ -174,14 +151,12 @@ void updatePM(float pmVoltage) {
   }
 
   if (pmVoltage >= pmBaselineVoltage) {
-    // Tegangan di atas baseline (ada partikel debu): hitung pertambahan konsentrasi
-    pmValueUGM3 = PM_BASELINE_UG_M3 + ((pmVoltage - pmBaselineVoltage) * (100.0f / PM_SENSITIVITY));
+    float deltaV = pmVoltage - pmBaselineVoltage;
+    pmValueUGM3 = PM_BASELINE_UG_M3 + (deltaV * (100.0f / PM_SENSITIVITY));
   } else {
-    // Tegangan sedikit di bawah baseline (udara bersih):
-    // Skalakan proporsional terhadap baseline, jangan biarkan amblas ke 0
     float ratio = pmVoltage / pmBaselineVoltage;
     pmValueUGM3 = PM_BASELINE_UG_M3 * ratio;
-    if (pmValueUGM3 < 5.0f) pmValueUGM3 = 5.0f; // Batas bawah natural debu di udara
+    if (pmValueUGM3 < 5.0f) pmValueUGM3 = 5.0f;
   }
 
   if (pmValueUGM3 > PM_MAX_UG_M3) pmValueUGM3 = PM_MAX_UG_M3;
@@ -215,13 +190,9 @@ void updateCO(float mqVoltage) {
   }
 
   if (ratio <= 1.0f) {
-    // Udara bersih di sekitar baseline:
-    // Skalakan linier terhadap baseline, JANGAN gunakan pangkat 30 agar tidak amblas ke 0
     coValuePPM = CO_DISPLAY_BASELINE_PPM * ratio;
-    if (coValuePPM < 0.20f) coValuePPM = 0.20f; // Batas bawah natural background CO
+    if (coValuePPM < 0.20f) coValuePPM = 0.20f;
   } else {
-    // Ada polusi CO di atas baseline (ratio > 1.0):
-    // Gunakan eksponen penuh (30.0) agar sensitif mendeteksi asap/CO pembakaran hingga 45k+
     float calcPPM = CO_DISPLAY_BASELINE_PPM * powf(ratio, CO_RESPONSE_EXPONENT);
     if (calcPPM > (CO_MAX_UG_M3 / CO_UG_M3_PER_PPM)) {
       calcPPM = CO_MAX_UG_M3 / CO_UG_M3_PER_PPM;
@@ -235,79 +206,24 @@ void updateCO(float mqVoltage) {
   }
 }
 
-void updateLEDs(bool pmOK, bool mqOK) {
-  // LED langsung responsif: hijau jika kedua sensor valid, kuning jika salah satu bermasalah
-  if (pmOK && mqOK) {
-    digitalWrite(GREEN_LED_PIN, HIGH);
-    digitalWrite(YELLOW_LED_PIN, LOW);
-  } else {
-    digitalWrite(GREEN_LED_PIN, LOW);
-    digitalWrite(YELLOW_LED_PIN, HIGH);
-  }
-}
-
-void printReadings(float pmVoltage, float mqVoltage, bool pmOK, bool mqOK, bool isStab, int remSec) {
-  Serial.println("------------------------------");
-  if (isStab) {
-    Serial.print("Status: STABILISASI HEATER (");
-    Serial.print(remSec);
-    Serial.println(" detik tersisa)");
-  }
-
-  Serial.print("PM voltage: ");
-  if (isfinite(pmVoltage)) {
-    Serial.print(pmVoltage, 4);
-    Serial.print(" V | ");
-    Serial.println(pmOK ? "VALID" : "INVALID");
-  } else {
-    Serial.println("GAGAL DIBACA");
-  }
-
-  Serial.print("PM: ");
-  if (isfinite(pmValueUGM3)) {
-    Serial.print(pmValueUGM3, 2);
-    Serial.println(" ug/m3");
-  } else if (isStab) {
-    Serial.println("NaN (menstabilkan sensor...)");
-  } else {
-    Serial.println("NaN (sensor bermasalah)");
-  }
-
-  Serial.print("MQ-7 voltage: ");
-  if (isfinite(mqVoltage)) {
-    Serial.print(mqVoltage, 4);
-    Serial.print(" V | ");
-    Serial.println(mqOK ? "VALID" : "INVALID");
-  } else {
-    Serial.println("GAGAL DIBACA");
-  }
-
-  Serial.print("CO: ");
-  if (isfinite(coValuePPM) && isfinite(coValueUGM3)) {
-    Serial.print(coValuePPM, 2);
-    Serial.print(" ppm / ");
-    Serial.print(coValueUGM3, 2);
-    Serial.println(" ug/m3");
-  } else if (isStab) {
-    Serial.println("NaN (menstabilkan heater...)");
-  } else {
-    Serial.println("NaN (sensor bermasalah)");
-  }
-
-  Serial.print("LED: ");
-  Serial.println(digitalRead(GREEN_LED_PIN) == HIGH ? "HIJAU" : "KUNING");
-  Serial.println();
+void updateLEDs(bool greenOn, bool yellowOn) {
+  digitalWrite(GREEN_LED_PIN, greenOn ? HIGH : LOW);
+  digitalWrite(YELLOW_LED_PIN, yellowOn ? HIGH : LOW);
 }
 
 void connectWiFi() {
-  Serial.print("Menghubungkan ke WiFi: ");
-  Serial.println(WIFI_SSID);
-
   WiFi.persistent(false);
   WiFi.disconnect(true);
   delay(100);
 
   WiFi.mode(WIFI_STA);
+  IPAddress local_IP(192, 168, 1, 200);
+  IPAddress gateway(192, 168, 1, 1);
+  IPAddress subnet(255, 255, 255, 0);
+  IPAddress primaryDNS(192, 168, 1, 1);
+  IPAddress secondaryDNS(8, 8, 8, 8);
+  WiFi.config(local_IP, gateway, subnet, primaryDNS, secondaryDNS);
+
   WiFi.setAutoReconnect(true);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -315,28 +231,15 @@ void connectWiFi() {
   unsigned long startAttempt = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 15000) {
     delay(500);
-    Serial.print(".");
     yield();
   }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println();
-    Serial.print("WiFi terhubung! IP: ");
-    Serial.println(WiFi.localIP().toString());
-  } else {
-    Serial.println();
-    Serial.println("WiFi belum terhubung, mencoba ulang di latar belakang.");
-  }
-  Serial.println();
 }
 
 void sendDataToServer() {
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("[Kirim] WiFi belum terhubung, melewati pengiriman.");
     return;
   }
 
-  // Kirim 0 jika sensor tidak valid agar server dapat mendeteksi status Bermasalah
   float sendPm25 = isfinite(pmValueUGM3) ? pmValueUGM3 : 0.0f;
   float sendCo   = isfinite(coValueUGM3) ? coValueUGM3 : 0.0f;
 
@@ -345,13 +248,11 @@ void sendDataToServer() {
 
   WiFiClientSecure* secureClient = new WiFiClientSecure();
   if (!secureClient) {
-    Serial.println("[Kirim] Gagal alokasi memori secureClient.");
     return;
   }
 
-  // Konfigurasi BearSSL untuk HTTPS Vercel
   secureClient->setInsecure();
-  secureClient->setBufferSizes(4096, 512); // Buffer RX 4KB cukup untuk certificate chain Vercel (~3.2KB), TX 512B
+  secureClient->setBufferSizes(4096, 512);
   secureClient->setTimeout(3000);
 
   HTTPClient http;
@@ -359,7 +260,6 @@ void sendDataToServer() {
   http.setReuse(false);
 
   if (!http.begin(*secureClient, SERVER_URL)) {
-    Serial.println("[Kirim] Gagal memulai koneksi HTTP.");
     delete secureClient;
     return;
   }
@@ -373,19 +273,9 @@ void sendDataToServer() {
   payload += "}";
 
   yield();
-  int httpCode = http.POST(payload);
+  http.POST(payload);
   yield();
   ESP.wdtFeed();
-
-  Serial.print("[Kirim] Status: ");
-  Serial.print(httpCode);
-
-  if (httpCode > 0) {
-    Serial.print(" | Response: ");
-    Serial.println(http.getString());
-  } else {
-    Serial.println(" | Error: " + http.errorToString(httpCode));
-  }
 
   http.end();
   secureClient->stop();
@@ -393,86 +283,109 @@ void sendDataToServer() {
 }
 
 void setup() {
-  Serial.begin(115200);
-
-  // 1. Setup pin sensor & indikator LANGSUNG di awal
-  // Begitu dicolok ke power, LED KUNING LANGSUNG MENYALA SEKETIKA
   pinMode(PM_LED_PIN,     OUTPUT);
   pinMode(GREEN_LED_PIN,  OUTPUT);
   pinMode(YELLOW_LED_PIN, OUTPUT);
 
   digitalWrite(PM_LED_PIN,     HIGH);
   digitalWrite(GREEN_LED_PIN,  LOW);
-  digitalWrite(YELLOW_LED_PIN, HIGH); // LED KUNING LANGSUNG MENYALA!
+  digitalWrite(YELLOW_LED_PIN, HIGH);
 
   Wire.begin(D2, D1);
   Wire.setClock(100000);
-
   delay(100);
 
-  // 2. Hubungkan WiFi (LED kuning tetap menyala tanda sistem sedang bersiap)
   connectWiFi();
-
-  // 3. Kalibrasi sensor & pemanasan
   calibrateBaseline();
 
-  recoveryStartTime = millis() - RECOVERY_STABILIZE_MS; // Langsung siap setelah baseline awal
-  lastSendTime = millis() - SEND_INTERVAL_MS; // Kirim segera pada siklus pertama
+  needsStabilization      = false;
+  isStabilizing           = false;
+  stabilizeStartTime      = 0;
+  invalidConsecutiveCount = 0;
+  validConsecutiveCount   = 10;
+  systemIsHealthy         = true;
+  lastKnownGoodState      = true;
+  lastSendTime            = millis();
 }
 
 void loop() {
   unsigned long startTime = millis();
 
-  float pmVoltage = readPMVoltage();
-  float mqVoltage = readADSVoltage(ADS_MQ7_CONFIG);
+  float rawPM = readPMVoltage();
+  float rawMQ = readADSVoltage(ADS_MQ7_CONFIG);
 
-  bool pmOK = isfinite(pmVoltage) && pmVoltage >= PM_MIN_VALID_VOLTAGE && pmVoltage <= PM_MAX_VALID_VOLTAGE;
-  bool mqOK = isfinite(mqVoltage) && mqVoltage >= MQ7_MIN_VALID_VOLTAGE && mqVoltage <= MQ7_MAX_VALID_VOLTAGE && isfinite(coBaselineVoltage);
-  bool rawSensorsOK = pmOK && mqOK;
-
-  int remSec = 0;
+  bool pmSampleOK = isfinite(rawPM) && rawPM >= PM_MIN_VALID_VOLTAGE && rawPM <= PM_MAX_VALID_VOLTAGE;
+  bool mqSampleOK = isfinite(rawMQ) && rawMQ >= MQ7_MIN_VALID_VOLTAGE && rawMQ <= MQ7_MAX_VALID_VOLTAGE && isfinite(coBaselineVoltage);
+  bool rawSensorsOK = pmSampleOK && mqSampleOK;
 
   if (!rawSensorsOK) {
-    // Sensor dicabut / bermasalah: reset timer stabilisasi, nilai langsung NaN, LED kuning
-    bool wasNormal = (recoveryStartTime != 0);
-    recoveryStartTime = 0;
-    isStabilizing = false;
-    pmValueUGM3 = NAN;
-    coValuePPM  = NAN;
-    coValueUGM3 = NAN;
-    updateLEDs(false, false);
-    if (wasNormal) {
-      lastSendTime = millis() - SEND_INTERVAL_MS; // Segera kirim ke server begitu LED kuning
-    }
-  } else {
-    // Kedua sensor terbaca valid voltasenya
-    if (recoveryStartTime == 0) {
-      // Sensor baru saja dicolok kembali! Mulai hitung mundur stabilisasi
-      recoveryStartTime = millis();
-    }
+    validConsecutiveCount = 0;
+    invalidConsecutiveCount++;
 
-    unsigned long elapsed = millis() - recoveryStartTime;
-    if (elapsed < RECOVERY_STABILIZE_MS) {
-      // Masih dalam masa jeda stabilisasi (heater MQ-7 sedang dipanaskan kembali)
-      isStabilizing = true;
-      remSec = (int)((RECOVERY_STABILIZE_MS - elapsed + 999) / 1000);
+    if (invalidConsecutiveCount >= 3) {
+      systemIsHealthy = false;
+      updateLEDs(false, true);
       pmValueUGM3 = NAN;
       coValuePPM  = NAN;
       coValueUGM3 = NAN;
-      updateLEDs(false, false); // LED kuning selama stabilisasi
-    } else {
-      // Sensor sudah stabil sempurna!
-      if (isStabilizing) {
-        lastSendTime = millis() - SEND_INTERVAL_MS; // Segera kirim ke server begitu LED hijau
-      }
       isStabilizing = false;
-      updatePM(pmVoltage);
-      updateCO(mqVoltage);
-      updateLEDs(true, true); // LED hijau
+    }
+
+    if (invalidConsecutiveCount >= 7) {
+      needsStabilization = true;
+      stabilizeStartTime = 0;
+    }
+
+    if (lastKnownGoodState && !systemIsHealthy) {
+      lastSendTime = millis() - SEND_INTERVAL_MS;
+      lastKnownGoodState = false;
+    }
+  } else {
+    invalidConsecutiveCount = 0;
+    validConsecutiveCount++;
+
+    if (validConsecutiveCount >= 2) {
+      systemIsHealthy = true;
+    }
+
+    if (systemIsHealthy) {
+      if (needsStabilization) {
+        if (stabilizeStartTime == 0) {
+          stabilizeStartTime = millis();
+        }
+
+        unsigned long elapsed = millis() - stabilizeStartTime;
+
+        if (elapsed < RECOVERY_STABILIZE_MS) {
+          isStabilizing = true;
+          pmValueUGM3 = NAN;
+          coValuePPM  = NAN;
+          coValueUGM3 = NAN;
+          updateLEDs(false, true);
+        } else {
+          needsStabilization = false;
+          stabilizeStartTime = 0;
+          isStabilizing      = false;
+
+          updatePM(rawPM);
+          updateCO(rawMQ);
+          updateLEDs(true, false);
+          lastKnownGoodState = true;
+          lastSendTime = millis() - SEND_INTERVAL_MS;
+        }
+      } else {
+        isStabilizing = false;
+        updatePM(rawPM);
+        updateCO(rawMQ);
+        updateLEDs(true, false);
+
+        if (!lastKnownGoodState) {
+          lastKnownGoodState = true;
+          lastSendTime = millis() - SEND_INTERVAL_MS;
+        }
+      }
     }
   }
-
-  printReadings(pmVoltage, mqVoltage, pmOK, mqOK, isStabilizing, remSec);
 
   if (millis() - lastSendTime >= SEND_INTERVAL_MS) {
     sendDataToServer();

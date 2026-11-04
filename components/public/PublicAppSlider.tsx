@@ -222,7 +222,7 @@ export default function PublicAppSlider({
           return {
             ...d,
             is_active: effStatus === 'Nonaktif' ? false : true,
-            last_seen_at: reading?.created_at || nowIso,
+            last_seen_at: effStatus === 'Nonaktif' ? d.last_seen_at : (reading?.created_at || nowIso),
             sensor_pm25_status: pmStatus,
             sensor_co_status: coStatus,
           }
@@ -350,7 +350,6 @@ export default function PublicAppSlider({
       router.push('/login')
     }
   }, [router])
-
 
   // Buka Rekomendasi Mitigasi (Hero Shrink Transition)
   const openRekomendasi = useCallback(

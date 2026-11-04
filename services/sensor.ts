@@ -233,7 +233,7 @@ export async function processSensorData(params: SensorInput) {
   const nowIso = new Date().toISOString()
   const supabase = createAdminClient()
 
-  // 4. PEMBARUAN INSTAN: Update tabel devices di awal secara atomik dalam 1 kueri tunggal
+  // Perbarui status operasional perangkat pada database
   await supabase
     .from('devices')
     .update({
@@ -249,8 +249,7 @@ export async function processSensorData(params: SensorInput) {
   device.sensor_pm25_status = pm25Status
   device.sensor_co_status = coStatus
 
-  // 5. SIARKAN STATUS KE SELURUH BROWSER SECARA INSTAN DI AWAL (< 20ms)!
-  // Menggunakan channel persisten sehingga UI Admin & Publik langsung berubah seketika
+  // Siarkan status ke UI secara instan melalui channel persisten
   const instantRealtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
   const instantRealtimeResult = {
     fuzzy_score:        instantRealtimeFuzzy.score,
@@ -274,7 +273,7 @@ export async function processSensorData(params: SensorInput) {
     twentyFourHourAverage: null,
   }).catch(err => console.error('[sensor] Early broadcast error:', err))
 
-  // 6. KIRIM NOTIFIKASI INSTAN (AWAITED AGAR LOG IN-APP & TOAST SEGERA MUNCUL)
+  // Kirim notifikasi jika status perangkat berubah
   if (statusChanged) {
     const notifMessage = status === 'Aktif'
       ? 'Perangkat aktif. Semua sensor berfungsi normal.'
@@ -291,7 +290,7 @@ export async function processSensorData(params: SensorInput) {
     }).catch(err => console.error('[sensor] Gagal kirim notif admin:', err))
   }
 
-  // JIKA SENSOR BERMASALAH: Langsung hentikan perhitungan dan pakai data terakhir saat normal
+  // Gunakan data valid terakhir saat kondisi sensor bermasalah
   if (status === 'Bermasalah') {
     // Ambil data kualitas udara regulasi terakhir yang tercatat di database
     const { data: latestRegulatoryResult } = await supabase
@@ -358,8 +357,7 @@ export async function processSensorData(params: SensorInput) {
     }
   }
 
-  // 4. Simpan pembacaan sensor mentah (dicatat setiap 5 detik)
-  // Pengamanan batas atas & sanitasi: Nilai anomali di luar batas wajar disanitasi agar tidak merusak grafik
+  // Simpan pembacaan sensor dengan sanitasi batas atas nilai anomali
   const safePm25 = (params.pm25 > SENSOR_PM25_MAX_THRESHOLD || isNaN(params.pm25)) ? 0 : Math.max(0, params.pm25)
   const safeCo   = (params.co   > SENSOR_CO_MAX_THRESHOLD   || isNaN(params.co))   ? 0 : Math.max(0, params.co)
 
@@ -369,9 +367,7 @@ export async function processSensorData(params: SensorInput) {
     co:        safeCo,
   })
 
-  // 5. Evaluasi ISPU dan fuzzy logic tepat pada setiap pergantian jam genap (01:00, 02:00, dst.)
-  // Sesuai Permen LHK No. 14/2020 Pasal 6 ayat (1):
-  // Perhitungan ISPU dilakukan setiap 1 jam dari data pemantauan 24 jam secara terus-menerus.
+  // Evaluasi ISPU regulasi per 1 jam dari akumulasi 24 jam (Permen LHK No. 14/2020)
   const now = new Date()
   const currentHourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0)
 
@@ -403,7 +399,7 @@ export async function processSensorData(params: SensorInput) {
     }
     isHourlyRecalculated = false
   } else {
-    // Memasuki jam genap baru atau paksa hitung ulang: hitung ISPU berdasarkan 24 jam ke belakang
+    // Memasuki jam baru atau paksa hitung ulang: hitung ISPU berdasarkan 24 jam ke belakang
     avg24h = await getTwentyFourHourAverageReadings(device.id, safePm25, safeCo)
 
     let fuzzyScore = 0
@@ -431,7 +427,7 @@ export async function processSensorData(params: SensorInput) {
     result.sensor_readings = reading
     isHourlyRecalculated = true
 
-    // Kirim Web Push publik hanya jika siklus jam genap (atau pengujian) memicu perubahan status ke/di dalam zona bahaya
+    // Kirim Web Push publik jika siklus jam reguler memicu status bahaya
     if (isComplete && airQualityStatus !== 'Mengumpulkan data') {
       const { data: deviceLoc } = await supabase
         .from('devices')
@@ -457,7 +453,7 @@ export async function processSensorData(params: SensorInput) {
     }
   }
 
-  // 6. Evaluasi ISPU instan (real-time) dan kirim broadcast ke klien segera
+  // Evaluasi mutu udara waktu nyata dan broadcast ke klien
   const realtimeFuzzy = evaluateAirQuality(params.pm25, params.co)
   const realtimeResult = {
     fuzzy_score: realtimeFuzzy.score,

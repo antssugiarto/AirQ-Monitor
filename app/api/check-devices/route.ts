@@ -10,7 +10,7 @@ let lastCheckTimestamp = 0
 async function checkOfflineDevices() {
   const now = Date.now()
 
-  // Batasi eksekusi kueri minimal 3 detik agar tidak membebani database
+  // Batasi eksekusi kueri minimal 2 detik agar efisien dan tidak membebani database
   if (now - lastCheckTimestamp < MIN_CHECK_INTERVAL_MS) {
     return { checked: 0, offlineCount: 0, throttled: true }
   }

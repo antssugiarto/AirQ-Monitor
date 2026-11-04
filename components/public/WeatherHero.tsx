@@ -291,19 +291,18 @@ export default function WeatherHero({
 
   const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
 
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata maupun regulasi
-  const activeFuzzyScore = isAbnormal
-    ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
-    : (ispuMode === 'realtime'
-        ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
-        : (effectiveData?.fuzzy_score ?? 0))
+  // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
+  const activeFuzzyScore = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? (currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0))
+        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (effectiveData?.fuzzy_score ?? 0)))
+    : (effectiveData?.fuzzy_score ?? 0)
 
-  const activeStatus = isAbnormal
-    ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
-    : (ispuMode === 'realtime'
-        ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
-        : (effectiveData?.status ?? 'Mengumpulkan data'))
+  const activeStatus = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? (currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data'))
+        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (effectiveData?.status ?? 'Mengumpulkan data')))
+    : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
     if (!initialAiData) return null
@@ -323,17 +322,17 @@ export default function WeatherHero({
     ? `rt_${device.id}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
     : null
 
-  const conditionKey = (isAbnormal && lastValidConditionKey)
-    ? lastValidConditionKey
-    : (ispuMode === 'realtime'
-        ? `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
-        : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`)
+  const conditionKey = ispuMode === 'realtime'
+    ? ((isAbnormal && lastValidConditionKey)
+        ? lastValidConditionKey
+        : `rt_${effectiveData?.device_id || 'dev'}_${activeStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`)
+    : `reg_${effectiveData?.id || effectiveData?.device_id || 'dev'}_${effectiveData?.status || 'nodata'}`
 
-  const hasCachedRecs = isAbnormal
-    ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[device.id]) || !!regulatoryAiRecs
-    : (ispuMode === 'regulatory'
-        ? !!regulatoryAiRecs || !!aiDataCache[conditionKey]
+  const hasCachedRecs = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[device.id])
         : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)))
+    : (!!regulatoryAiRecs || !!aiDataCache[conditionKey])
 
   const canFetchAi = !isAbnormal && (
     ispuMode === 'realtime'
@@ -443,12 +442,15 @@ export default function WeatherHero({
   }
 
   // Gunakan cache AI jika ada, atau fallback ke ACTIVITY_RECOMMENDATIONS
-  // Saat isAbnormal, gunakan cache dari kondisi valid terakhir jika tersedia
-  const activeAiRecs = aiDataCache[conditionKey]
-    ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
-    ?? (device?.id ? (initialAiData?.[device.id]?.recommendations ?? null) : null)
-    ?? regulatoryAiRecs
-    ?? null
+  // Saat isAbnormal, tetap pisahkan antara Waktu Nyata dan Regulasi
+  const activeAiRecs = ispuMode === 'realtime'
+    ? ((isAbnormal && lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
+        ?? aiDataCache[conditionKey]
+        ?? (device?.id ? (initialAiData?.[device.id]?.recommendations ?? null) : null)
+        ?? null)
+    : (regulatoryAiRecs
+        ?? aiDataCache[conditionKey]
+        ?? null)
   const recs = (activeAiRecs && activeAiRecs[profile])
     ? activeAiRecs[profile]
     : (ACTIVITY_RECOMMENDATIONS[activeStatus]?.[profile] ?? [])
@@ -456,17 +458,21 @@ export default function WeatherHero({
   const currentStatusText = activeStatus
 
   const timestamp = effectiveData?.created_at || sensorReadings?.created_at
-  const effectivePm25 = isReadingValid
-    ? Number(sensorReadings.pm25)
-    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+  const effectivePm25 = ispuMode === 'realtime'
+    ? (isReadingValid
+        ? Number(sensorReadings.pm25)
+        : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
+    : (effectiveData?.sensor_readings?.pm25 != null ? Number(effectiveData.sensor_readings.pm25) : null)
 
-  const effectiveCo = isReadingValid
-    ? Number(sensorReadings.co)
-    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+  const effectiveCo = ispuMode === 'realtime'
+    ? (isReadingValid
+        ? Number(sensorReadings.co)
+        : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
+    : (effectiveData?.sensor_readings?.co != null ? Number(effectiveData.sensor_readings.co) : null)
 
-  const effectiveTimestamp = (!isReadingValid && currentLastValid?.timestamp)
-    ? currentLastValid.timestamp
-    : (timestamp || null)
+  const effectiveTimestamp = ispuMode === 'realtime'
+    ? ((!isReadingValid && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+    : (effectiveData?.created_at || timestamp || null)
 
   const formattedTime = formatWibTime(effectiveTimestamp)
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
@@ -527,7 +533,6 @@ export default function WeatherHero({
 
       {/* Background Image & Overlays */}
       <div className="absolute inset-0 pointer-events-none select-none z-0">
-        {/* Foto kota, ditempatkan di kanan-bawah */}
         <div
           className="absolute right-0 bottom-0 w-full h-[90%] md:w-[85%] bg-no-repeat bg-cover bg-[right_bottom]"
           style={{
@@ -535,15 +540,10 @@ export default function WeatherHero({
             opacity: 0.55,
           }}
         />
-        {/* Tonal overlay warm-gray untuk menurunkan saturasi */}
         <div className="absolute inset-0 bg-[#F0EDE8]/30" />
-        {/* Fade vertikal: atas tetap solid agar topbar selalu bersih */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#F7F5F2] from-[8%] via-[#F7F5F2]/40 via-[40%] to-transparent" />
-        {/* Fade horizontal: kiri ke tengah — memberi ruang bersih untuk teks ISPU */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#F7F5F2] from-[12%] via-[#F7F5F2]/50 via-[50%] to-transparent" />
-        {/* Area perlindungan kontras teks kiri-atas (ISPU + judul) */}
         <div className="absolute top-0 left-0 w-[55%] h-full bg-gradient-to-r from-[#F7F5F2]/80 via-[#F7F5F2]/20 to-transparent" />
-        {/* Tonal vignette tipis di semua sisi agar terasa atmospheric */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_transparent_50%,_#E8E5E0/20_100%)]" />
       </div>
 
@@ -581,7 +581,7 @@ export default function WeatherHero({
                 <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap">
                   {isAbnormal ? (
                     <>
-                      <span>PERANGKAT NONAKTIF</span>
+                      <span>{deviceOperationalStatus === 'Bermasalah' ? 'PERANGKAT BERMASALAH' : 'PERANGKAT NONAKTIF'}</span>
                       {formattedTime && <span className="text-[#8C8C8C] text-[10px] sm:text-[11px] select-none">·</span>}
                       {formattedTime && <span>TERAKHIR AKTIF {formattedTime}</span>}
                     </>
@@ -591,11 +591,10 @@ export default function WeatherHero({
                 </div>
               )}
 
-              {/* Mobile layout: ISPU kiri, Polutan kanan */}
+              {/* Tampilan mobile: ISPU dan parameter polutan berdampingan */}
               <div className={`flex items-start justify-between gap-4 md:hidden transition-all duration-200 ease-out ${
                 isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>
-                {/* ISPU */}
                 <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
                   <div className="flex flex-col gap-2 sm:gap-3">
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
@@ -623,7 +622,6 @@ export default function WeatherHero({
                   </div>
                 </div>
 
-                {/* Polutan — mobile, di kanan ISPU */}
                 <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
                   <div className="flex flex-col gap-2 sm:gap-3">
                     <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase whitespace-nowrap">
@@ -653,7 +651,7 @@ export default function WeatherHero({
                 </div>
               </div>
 
-              {/* Tablet/Desktop layout: ISPU vertikal */}
+              {/* Tampilan desktop: ISPU vertikal */}
               <div className={`hidden md:flex flex-col gap-2.5 sm:gap-3 md:gap-3.5 transition-all duration-200 ease-out ${
                 isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>

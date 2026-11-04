@@ -40,7 +40,7 @@ function buildEmailHtml(p: AdminNotifParams): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Notifikasi Status Perangkat</title>
-  <!-- Import Font Asli Sidebar (IBM Plex Mono) -->
+  <!-- Font IBM Plex Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
@@ -50,10 +50,9 @@ function buildEmailHtml(p: AdminNotifParams): string {
   <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #F7F5F2; padding: 40px 20px;">
     <tr>
       <td align="center">
-        <!-- Kartu Utama -->
         <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 520px; background-color: #FFFFFF; border: 1px solid #E5E2DC; border-collapse: separate; border-radius: 4px; overflow: hidden;">
           
-          <!-- Header Logo & Brand (Persis Seperti Sidebar) -->
+          <!-- Header Logo & Brand -->
           <tr>
             <td style="padding: 24px 36px 20px; border-bottom: 1px solid #E5E2DC;">
               <table border="0" cellspacing="0" cellpadding="0">
@@ -71,7 +70,7 @@ function buildEmailHtml(p: AdminNotifParams): string {
             </td>
           </tr>
 
-          <!-- Konten Isi Pesan -->
+          <!-- Konten Notifikasi -->
           <tr>
             <td style="padding: 36px;">
               <h1 style="margin: 0 0 16px; font-size: 20px; font-weight: 700; color: #1A1816; letter-spacing: -0.02em; line-height: 1.3;">
@@ -82,7 +81,6 @@ function buildEmailHtml(p: AdminNotifParams): string {
                 Sistem mendeteksi pembaruan status operasional pada perangkat sensor pemantau kualitas udara berikut:
               </p>
 
-              <!-- Tabel Rincian Status Perangkat -->
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; margin-bottom: 24px;">
                 <tr>
                   <td style="padding: 12px 0; border-bottom: 1px solid #E5E2DC; width: 130px; vertical-align: middle;">
@@ -185,7 +183,6 @@ async function sendAdminEmail(p: AdminNotifParams): Promise<boolean> {
 }
 
 // Pengiriman notifikasi Telegram
-
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -245,12 +242,8 @@ async function sendAdminTelegram(p: AdminNotifParams): Promise<boolean> {
   }
 }
 
-// Fungsi utama pengiriman notifikasi admin
-
 /**
- * Kirim notifikasi admin via email + Telegram dan catat ke notification_logs.
- * Log in-app segera disimpan agar Realtime pop-up di admin langsung muncul,
- * serta pengiriman email dan Telegram ditunggu hingga tuntas agar tidak terhenti oleh lifecycle serverless.
+ * Kirim notifikasi status perangkat ke admin via email, Telegram, dan log in-app.
  */
 export async function sendAdminNotification(p: AdminNotifParams): Promise<void> {
   const nowTs = Date.now()
@@ -263,7 +256,7 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
 
   lastAdminAlertRecord.set(p.deviceId, { status: p.status, timestamp: nowTs })
 
-  // 1. Simpan log notifikasi in-app terlebih dahulu (memicu pop-up Realtime di panel admin)
+  // Simpan log notifikasi in-app untuk pembaruan realtime panel admin
   await insertNotificationLog({
     device_id:        p.deviceId,
     channel:          'email',
@@ -274,7 +267,7 @@ export async function sendAdminNotification(p: AdminNotifParams): Promise<void> 
     console.error('[notification] Gagal insert log in-app:', err)
   })
 
-  // 2. Kirim email dan Telegram secara paralel dan tunggu hingga tuntas
+  // Kirim email dan Telegram secara paralel
   try {
     const tasks: Promise<unknown>[] = []
 

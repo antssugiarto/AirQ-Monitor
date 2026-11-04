@@ -66,42 +66,109 @@ export async function loadInitialAiData(
     const selectFields = 'result_id, ai_narrative, recommendations, protocols'
     const rtSelectFields = 'cache_key, ai_narrative, recommendations, protocols'
 
-    let [{ data: regulatoryCaches, error: regErr }, { data: realtimeCaches, error: rtErr }] = await Promise.all([
+    const queries: PromiseLike<any>[] = [
       supabase
         .from('recommendation_cache')
         .select(selectFields)
         .not('result_id', 'is', null)
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(50),
       supabase
         .from('recommendation_cache')
         .select(rtSelectFields)
         .not('cache_key', 'is', null)
         .order('created_at', { ascending: false })
-        .limit(25),
-    ])
+        .limit(50),
+    ]
+
+    if (realtimeCacheKeys.length > 0) {
+      queries.push(
+        supabase
+          .from('recommendation_cache')
+          .select(rtSelectFields)
+          .in('cache_key', realtimeCacheKeys)
+      )
+    }
+
+    const results = await Promise.all(queries)
+    let regulatoryCaches = results[0].data as any[] | null
+    let realtimeCaches   = results[1].data as any[] | null
+    let specificCaches   = (results[2]?.data as any[] | null) || []
 
     // Fallback jika kolom protocols belum tersedia di skema DB
-    if (regErr?.code === '42703' || rtErr?.code === '42703') {
-      const fallbackRes = await Promise.all([
+    if (results[0].error?.code === '42703' || results[1].error?.code === '42703') {
+      const fallbackQueries: PromiseLike<any>[] = [
         supabase
           .from('recommendation_cache')
           .select('result_id, ai_narrative, recommendations')
           .not('result_id', 'is', null)
-          .order('created_at', { ascending: false }),
+          .order('created_at', { ascending: false })
+          .limit(50),
         supabase
           .from('recommendation_cache')
           .select('cache_key, ai_narrative, recommendations')
           .not('cache_key', 'is', null)
           .order('created_at', { ascending: false })
-          .limit(25),
-      ])
-      regulatoryCaches = fallbackRes[0].data as any
-      realtimeCaches = fallbackRes[1].data as any
+          .limit(50),
+      ]
+      if (realtimeCacheKeys.length > 0) {
+        fallbackQueries.push(
+          supabase
+            .from('recommendation_cache')
+            .select('cache_key, ai_narrative, recommendations')
+            .in('cache_key', realtimeCacheKeys)
+        )
+      }
+      const fallbackRes = await Promise.all(fallbackQueries)
+      regulatoryCaches = fallbackRes[0].data as any[] | null
+      realtimeCaches   = fallbackRes[1].data as any[] | null
+      specificCaches   = (fallbackRes[2]?.data as any[] | null) || []
     }
 
-    // Petakan cache regulasi berdasarkan result_id dan device_id
+    // Gabungkan specificCaches ke realtimeCaches
+    const allRealtime = [...specificCaches, ...(realtimeCaches || [])]
+
+    // 1. Petakan cache waktu nyata berdasarkan cache_key
+    for (const c of allRealtime) {
+      if (c.cache_key && !initialAiData[c.cache_key] && c.recommendations) {
+        initialAiData[c.cache_key] = {
+          narrative: c.ai_narrative,
+          recommendations: c.recommendations,
+          protocols: c.protocols || null,
+        }
+      }
+    }
+
+    // 2. Hubungkan deviceId dengan cache waktu nyata kondisi valid terakhirnya
+    if (lastValidReadings) {
+      for (const [deviceId, v] of Object.entries(lastValidReadings)) {
+        const exactKey = `rt_${deviceId}_${v.status}_${Math.floor(v.fuzzyScore / 10) * 10}`
+        if (initialAiData[exactKey]) {
+          initialAiData[deviceId] = initialAiData[exactKey]
+        } else {
+          // Cari cache dengan status yang sama untuk perangkat ini (atau perangkat lain)
+          const matched = allRealtime.find(c => 
+            c.recommendations && (
+              c.cache_key?.startsWith(`rt_${deviceId}_${v.status}_`) ||
+              c.cache_key?.includes(`_${v.status}_`)
+            )
+          )
+          if (matched) {
+            const entry = {
+              narrative: matched.ai_narrative,
+              recommendations: matched.recommendations,
+              protocols: matched.protocols || null,
+            }
+            initialAiData[exactKey] = entry
+            initialAiData[deviceId] = entry
+          }
+        }
+      }
+    }
+
+    // 3. Petakan cache regulasi berdasarkan result_id
     if (regulatoryCaches) {
-      for (const c of regulatoryCaches as any[]) {
+      for (const c of regulatoryCaches) {
         if (c.result_id && !initialAiData[c.result_id] && c.recommendations) {
           initialAiData[c.result_id] = {
             narrative: c.ai_narrative,
@@ -110,33 +177,12 @@ export async function loadInitialAiData(
           }
         }
       }
+
+      // Hanya gunakan fallback regulasi ke device_id jika belum diisi oleh lastValidReadings
       if (recentResults) {
         for (const r of recentResults) {
-          if (r.device_id && initialAiData[r.id] && !initialAiData[r.device_id]) {
+          if (r.device_id && initialAiData[r.id] && !initialAiData[r.device_id] && r.status !== 'Mengumpulkan data') {
             initialAiData[r.device_id] = initialAiData[r.id]
-          }
-        }
-      }
-    }
-
-    // Petakan cache waktu nyata berdasarkan cache_key dan ID perangkat
-    if (realtimeCaches) {
-      for (const c of realtimeCaches as any[]) {
-        if (c.cache_key && !initialAiData[c.cache_key] && c.recommendations) {
-          initialAiData[c.cache_key] = {
-            narrative: c.ai_narrative,
-            recommendations: c.recommendations,
-            protocols: c.protocols || null,
-          }
-        }
-        if (c.cache_key?.startsWith('rt_')) {
-          const devId = c.cache_key.split('_')[1]
-          if (devId && !initialAiData[devId] && c.recommendations) {
-            initialAiData[devId] = {
-              narrative: c.ai_narrative,
-              recommendations: c.recommendations,
-              protocols: c.protocols || null,
-            }
           }
         }
       }

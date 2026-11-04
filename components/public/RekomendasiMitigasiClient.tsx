@@ -33,6 +33,22 @@ interface Props {
   initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
+function formatWibTime(isoString: string | null): string | null {
+  if (!isoString) return null
+  try {
+    const d = new Date(isoString)
+    if (isNaN(d.getTime())) return null
+    return d.toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+      hour12: false,
+    }).replace('.', ':')
+  } catch {
+    return null
+  }
+}
+
 export default function RekomendasiMitigasiClient({
   locations,
   devices,
@@ -116,7 +132,7 @@ export default function RekomendasiMitigasiClient({
             return {
               ...d,
               is_active: payload.status === 'Nonaktif' ? false : true,
-              last_seen_at: nowIso,
+              last_seen_at: payload.status === 'Nonaktif' ? d.last_seen_at : (payload.reading?.created_at || nowIso),
               sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
               sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
             }
@@ -279,8 +295,6 @@ export default function RekomendasiMitigasiClient({
   })
   const ispuMode = propsIspuMode !== undefined ? propsIspuMode : internalIspuMode
 
-
-
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const savedMode = localStorage.getItem('airq-ispu-mode') as IspuMode
@@ -387,19 +401,23 @@ export default function RekomendasiMitigasiClient({
   }
 
   const currentLastValid = activeDeviceId ? lastValidMapRef.current[activeDeviceId] : null
+  const effectiveTimestamp = ispuMode === 'realtime'
+    ? ((!isReadingValid && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+    : (activeData?.created_at || timestamp || null)
+  const formattedTime = formatWibTime(effectiveTimestamp)
 
-  // Ketika sensor bermasalah atau nonaktif, gunakan nilai terakhir saat normal untuk waktu nyata maupun regulasi
-  const activeFuzzyScore = isAbnormal
-    ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
-    : (ispuMode === 'realtime'
-        ? (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
-        : (activeData?.fuzzy_score ?? 0))
+  // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
+  const activeFuzzyScore = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? (currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0))
+        : (currentFuzzy?.score ?? currentLastValid?.fuzzyScore ?? (activeData?.fuzzy_score ?? 0)))
+    : (activeData?.fuzzy_score ?? 0)
 
-  const normalStatus: AirQualityStatus = isAbnormal
-    ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
-    : (ispuMode === 'realtime'
-        ? ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
-        : (activeData?.status || 'Mengumpulkan data'))
+  const normalStatus: AirQualityStatus = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? (currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data'))
+        : ((currentFuzzy?.status as AirQualityStatus) ?? currentLastValid?.status ?? (activeData?.status || 'Mengumpulkan data')))
+    : (activeData?.status || 'Mengumpulkan data')
 
   const status: AirQualityStatus = normalStatus
 
@@ -409,28 +427,40 @@ export default function RekomendasiMitigasiClient({
     ? `rt_${activeDeviceId}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
     : null
 
-  const cacheKey = (isAbnormal && lastValidCacheKey)
-    ? lastValidCacheKey
-    : (ispuMode === 'realtime'
-        ? `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`
-        : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`)
+  const cacheKey = ispuMode === 'realtime'
+    ? ((isAbnormal && lastValidCacheKey)
+        ? lastValidCacheKey
+        : `rt_${activeDeviceId}_${normalStatus}_${Math.floor((activeFuzzyScore ?? 0) / 10) * 10}`)
+    : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'nodata'}`
 
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
+  const regulatoryAiData = useMemo(() => {
+    if (!initialAiData) return null
+    if (activeData?.id && initialAiData[activeData.id]) {
+      return initialAiData[activeData.id]
+    }
+    return null
+  }, [initialAiData, activeData?.id])
+
   const activeAiData = activeDeviceId
-    ? (isAbnormal && lastValidCacheKey && aiDataCache[lastValidCacheKey]
-        ? aiDataCache[lastValidCacheKey]
-        : (ispuMode === 'regulatory'
-            ? ((activeDeviceId ? initialAiData?.[activeDeviceId] : null) || (activeData?.id ? initialAiData?.[activeData.id] : null) || aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || null)
-            : (aiDataCache[cacheKey] || (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null) || (activeDeviceId ? initialAiData?.[activeDeviceId] : null) || null)))
+    ? (ispuMode === 'realtime'
+        ? ((isAbnormal && lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)
+            || aiDataCache[cacheKey]
+            || (activeDeviceId ? initialAiData?.[activeDeviceId] : null)
+            || null)
+        : (regulatoryAiData
+            || (activeData?.id ? initialAiData?.[activeData.id] : null)
+            || aiDataCache[cacheKey]
+            || null))
     : null
 
   // Cek apakah data AI untuk kondisi ini sudah ada
-  const hasCachedRecs = isAbnormal
-    ? !!(lastValidCacheKey && aiDataCache[lastValidCacheKey]) || !!(activeDeviceId && initialAiData?.[activeDeviceId])
-    : (ispuMode === 'regulatory'
-        ? ((activeDeviceId ? !!initialAiData?.[activeDeviceId] : false) || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
+  const hasCachedRecs = ispuMode === 'realtime'
+    ? (isAbnormal
+        ? !!(lastValidCacheKey && aiDataCache[lastValidCacheKey]) || !!(activeDeviceId && initialAiData?.[activeDeviceId])
         : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)))
+    : (!!regulatoryAiData || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
 
   // Cek apakah mode saat ini layak fetch AI
   const canFetchAi = !isAbnormal && (
@@ -500,8 +530,6 @@ export default function RekomendasiMitigasiClient({
       })
   }, [cacheKey, canFetchAi, hasCachedRecs, activeData?.id, activeDeviceId, status, ispuMode, activeFuzzyScore, sensorReadings?.pm25, sensorReadings?.co])
 
-
-
   const displayNarrative = activeAiData?.narrative || defaultNarrative
   // Gunakan rekomendasi AI jika ada, atau fallback ke aturan standar ACTIVITY_RECOMMENDATIONS
   const currentRecs = (activeAiData?.recommendations && activeAiData.recommendations[profile])
@@ -532,13 +560,17 @@ export default function RekomendasiMitigasiClient({
   const statusColorHex = getStatusColorHex(displayedStatus)
 
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
-  const effectivePm25 = isReadingValid
-    ? Number(sensorReadings.pm25)
-    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null))
+  const effectivePm25 = ispuMode === 'realtime'
+    ? (isReadingValid
+        ? Number(sensorReadings.pm25)
+        : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
+    : (activeData?.sensor_readings?.pm25 != null ? Number(activeData.sensor_readings.pm25) : null)
 
-  const effectiveCo = isReadingValid
-    ? Number(sensorReadings.co)
-    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null))
+  const effectiveCo = ispuMode === 'realtime'
+    ? (isReadingValid
+        ? Number(sensorReadings.co)
+        : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
+    : (activeData?.sensor_readings?.co != null ? Number(activeData.sensor_readings.co) : null)
 
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
@@ -599,7 +631,6 @@ export default function RekomendasiMitigasiClient({
       }
     })
   }, [liveDevices, latestDataMap, aiDataCache])
-
 
   const currentProfileLabel = useMemo(() => {
     return profiles.find(p => p.id === profile)?.label || 'Umum'
@@ -879,13 +910,30 @@ export default function RekomendasiMitigasiClient({
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
                       ISPU
                     </span>
-                    {isAbnormal && (
+                    {isAbnormal ? (
                       <>
                         <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
                         <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] font-normal uppercase tracking-wider">
-                          PERANGKAT NONAKTIF
+                          {deviceOperationalStatus === 'Bermasalah' ? 'PERANGKAT BERMASALAH' : 'PERANGKAT NONAKTIF'}
                         </span>
+                        {formattedTime && (
+                          <>
+                            <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
+                            <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] font-normal uppercase tracking-wider">
+                              TERAKHIR AKTIF {formattedTime}
+                            </span>
+                          </>
+                        )}
                       </>
+                    ) : (
+                      formattedTime && (
+                        <>
+                          <span className="text-[#8C8C8C] text-[10px] select-none">·</span>
+                          <span className="font-mono text-[10px] md:text-[11px] text-[#8C8C8C] font-normal uppercase tracking-wider">
+                            TERAKHIR DIPERBARUI {formattedTime}
+                          </span>
+                        </>
+                      )
                     )}
                   </div>
                   <div className={`flex flex-col items-start transition-all duration-200 ease-out ${
@@ -989,7 +1037,6 @@ export default function RekomendasiMitigasiClient({
         {/* Rekomendasi per profil */}
         <div className="py-8 md:py-10 lg:py-12 border-b border-[#E5E2DC]">
 
-          {/* Header + tab selector — dipisah agar tab tidak ikut naik dengan heading */}
           <div 
             className={`flex flex-col gap-5 mb-6 ${!isExpanding ? 'animate-fade-up' : ''}`}
             style={{ animationDelay: isDirectLoad ? '120ms' : '600ms' }}
@@ -1003,7 +1050,7 @@ export default function RekomendasiMitigasiClient({
               </p>
             </div>
 
-            {/* Tab selector — sama persis dengan WeatherHero, sliding indicator */}
+            {/* Tab selector profil */}
             <div className="flex items-end gap-0 flex-wrap relative" ref={tabsRef}>
               <div
                 className={`absolute bottom-0 h-[1px] bg-[#2A2A2A] transition-all duration-300 ease-out z-10 ${!isClient ? 'opacity-0' : 'opacity-100'}`}
@@ -1033,10 +1080,9 @@ export default function RekomendasiMitigasiClient({
             </div>
           </div>
 
-          {/* Daftar rekomendasi — numbered rows, sama dengan hero */}
+          {/* Daftar rekomendasi */}
           <SmoothHeight>
             {isFetchingRecs ? (
-              // Informasi saat AI sedang menyiapkan rekomendasi
               <div key="loading" className="py-4 animate-fade-subtle">
                 <p className="text-[15px] md:text-[16px] text-[#8C8C8C] font-normal leading-relaxed">
                   Sistem sedang membuatkan rekomendasi mitigasi berdasarkan kondisi saat ini.
@@ -1090,7 +1136,6 @@ export default function RekomendasiMitigasiClient({
             </p>
           </div>
 
-          {/* 2-kolom di desktop, 1-kolom di mobile — editorial grid */}
           <SmoothHeight>
             {isFetchingRecs ? (
               <div key="loading" className="py-4 animate-fade-subtle">
