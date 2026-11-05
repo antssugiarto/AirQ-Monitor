@@ -96,21 +96,34 @@ async function getTwentyFourHourAverageReadings(
     const supabase = createAdminClient()
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
 
-    const { data: readings, error } = await supabase
-      .from('sensor_readings')
-      .select('pm25, co, created_at')
-      .eq('device_id', deviceId)
-      .gte('created_at', twentyFourHoursAgo)
-      .order('created_at', { ascending: true })
+    const [firstRes, lastRes] = await Promise.all([
+      supabase
+        .from('sensor_readings')
+        .select('created_at')
+        .eq('device_id', deviceId)
+        .gte('created_at', twentyFourHoursAgo)
+        .gt('pm25', SENSOR_DEAD_THRESHOLD)
+        .lte('pm25', SENSOR_PM25_MAX_THRESHOLD)
+        .gt('co', SENSOR_DEAD_THRESHOLD)
+        .lte('co', SENSOR_CO_MAX_THRESHOLD)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('sensor_readings')
+        .select('created_at')
+        .eq('device_id', deviceId)
+        .gte('created_at', twentyFourHoursAgo)
+        .gt('pm25', SENSOR_DEAD_THRESHOLD)
+        .lte('pm25', SENSOR_PM25_MAX_THRESHOLD)
+        .gt('co', SENSOR_DEAD_THRESHOLD)
+        .lte('co', SENSOR_CO_MAX_THRESHOLD)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ])
 
-    const validReadings = (readings || []).filter(r => {
-      const p = Number(r.pm25)
-      const c = Number(r.co)
-      return !isNaN(p) && p > SENSOR_DEAD_THRESHOLD && p <= SENSOR_PM25_MAX_THRESHOLD &&
-             !isNaN(c) && c > SENSOR_DEAD_THRESHOLD && c <= SENSOR_CO_MAX_THRESHOLD
-    })
-
-    if (error || validReadings.length === 0) {
+    if (!firstRes.data || !lastRes.data) {
       return {
         avgPm25: Number(fallbackPm25.toFixed(1)),
         avgCo: Number(fallbackCo.toFixed(1)),
@@ -120,19 +133,52 @@ async function getTwentyFourHourAverageReadings(
       }
     }
 
-    const earliest = new Date(validReadings[0].created_at).getTime()
-    const latest   = new Date(validReadings[validReadings.length - 1].created_at).getTime()
+    const earliest = new Date(firstRes.data.created_at).getTime()
+    const latest   = new Date(lastRes.data.created_at).getTime()
     const timeSpanHours = Number(((latest - earliest) / (60 * 60 * 1000)).toFixed(1))
 
-    const sumPm25 = validReadings.reduce((acc, r) => acc + (Number(r.pm25) || 0), 0)
-    const sumCo   = validReadings.reduce((acc, r) => acc + (Number(r.co) || 0), 0)
-    const count   = validReadings.length
+    let sumPm25 = 0
+    let sumCo = 0
+    let count = 0
+    let from = 0
+    const CHUNK_SIZE = 1000
+
+    while (true) {
+      const { data: chunk, error: chunkErr } = await supabase
+        .from('sensor_readings')
+        .select('pm25, co')
+        .eq('device_id', deviceId)
+        .gte('created_at', twentyFourHoursAgo)
+        .gt('pm25', SENSOR_DEAD_THRESHOLD)
+        .lte('pm25', SENSOR_PM25_MAX_THRESHOLD)
+        .gt('co', SENSOR_DEAD_THRESHOLD)
+        .lte('co', SENSOR_CO_MAX_THRESHOLD)
+        .range(from, from + CHUNK_SIZE - 1)
+
+      if (chunkErr || !chunk || chunk.length === 0) break
+
+      for (const r of chunk) {
+        sumPm25 += Number(r.pm25) || 0
+        sumCo   += Number(r.co) || 0
+        count++
+      }
+
+      if (chunk.length < CHUNK_SIZE) break
+      from += CHUNK_SIZE
+    }
+
+    if (count === 0) {
+      return {
+        avgPm25: Number(fallbackPm25.toFixed(1)),
+        avgCo: Number(fallbackCo.toFixed(1)),
+        sampleCount: 1,
+        is24HourComplete: false,
+        timeSpanHours: 0,
+      }
+    }
 
     const avgPm25 = Number((sumPm25 / count).toFixed(1))
     const avgCo   = Number((sumCo / count).toFixed(1))
-
-    // Syarat kelengkapan 24 jam sesuai Permen LHK No. 14/2020:
-    // Akumulasi data harus membentang minimal 23.5 jam dan memiliki minimal 10 titik sampel
     const is24HourComplete = timeSpanHours >= 23.5 && count >= 10
 
     return {
@@ -377,7 +423,7 @@ export async function processSensorData(params: SensorInput) {
   const alreadyCalculatedThisHour =
     latestResult && new Date(latestResult.created_at).getTime() >= currentHourStart.getTime()
 
-  const shouldRecalculate = !alreadyCalculatedThisHour || params.force_recalculate === true
+  const shouldRecalculate = !alreadyCalculatedThisHour || (latestResult?.status === 'Mengumpulkan data') || params.force_recalculate === true
 
   let result: (AirQualityResult & { sensor_readings?: SensorReading | null }) | null = null
   let isHourlyRecalculated = false

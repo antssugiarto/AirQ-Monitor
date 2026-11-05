@@ -12,7 +12,6 @@ const TIMEFRAME_MS: Record<string, number> = {
   '30m': 30 * 60 * 1000,
   '1h':  60 * 60 * 1000,
   '1d':  24 * 60 * 60 * 1000,
-  '1w':  7  * 24 * 60 * 60 * 1000,
 }
 
 const TIMEFRAME_LIMITS: Record<string, number> = {
@@ -22,7 +21,6 @@ const TIMEFRAME_LIMITS: Record<string, number> = {
   '30m': 20000,
   '1h':  30000,
   '1d':  50000,
-  '1w':  50000,
 }
 
 export async function GET(request: Request) {
@@ -41,20 +39,34 @@ export async function GET(request: Request) {
   const fromDatetime = fromParam ? new Date(fromParam).toISOString() : null
   const toDatetime   = toParam   ? new Date(toParam).toISOString()   : null
   const supabase    = createAdminClient()
+  const CHUNK_SIZE  = 1000
 
   if (timeframe === '5s' || timeframe === '1m' || timeframe === '5m' || timeframe === '30m' || timeframe === '30s') {
-    let query = supabase
-      .from('sensor_readings')
-      .select('*')
-      .eq('device_id', deviceId)
-      .order('created_at', { ascending: false })
-      .limit(limit)
-    if (fromDatetime) query = query.gte('created_at', fromDatetime)
-    if (toDatetime)   query = query.lte('created_at', toDatetime)
+    const sensorData: any[] = []
+    let from = 0
 
-    const { data: sensorData, error: sErr } = await query
-    if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 })
-    if (!sensorData || sensorData.length === 0) return NextResponse.json({ data: [] })
+    while (from < limit) {
+      const currentChunk = Math.min(CHUNK_SIZE, limit - from)
+      let query = supabase
+        .from('sensor_readings')
+        .select('*')
+        .eq('device_id', deviceId)
+        .order('created_at', { ascending: false })
+        .range(from, from + currentChunk - 1)
+
+      if (fromDatetime) query = query.gte('created_at', fromDatetime)
+      if (toDatetime)   query = query.lte('created_at', toDatetime)
+
+      const { data, error: sErr } = await query
+      if (sErr) return NextResponse.json({ error: sErr.message }, { status: 500 })
+      if (!data || data.length === 0) break
+
+      sensorData.push(...data)
+      if (data.length < currentChunk) break
+      from += currentChunk
+    }
+
+    if (sensorData.length === 0) return NextResponse.json({ data: [] })
 
     // Sanitasi data: Singkirkan outlier ekstrem di atas batas wajar agar grafik riwayat tidak terdistorsi
     const cleanSensorData = sensorData.filter(row => {
@@ -86,18 +98,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ data: aggregated })
   }
 
-  let query = supabase
-    .from('air_quality_results')
-    .select('*, sensor_readings(*)')
-    .eq('device_id', deviceId)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-  if (fromDatetime) query = query.gte('created_at', fromDatetime)
-  if (toDatetime)   query = query.lte('created_at', toDatetime)
+  const rawData: any[] = []
+  let from = 0
 
-  const { data: rawData, error } = await query
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!rawData || rawData.length === 0) return NextResponse.json({ data: [] })
+  while (from < limit) {
+    const currentChunk = Math.min(CHUNK_SIZE, limit - from)
+    let query = supabase
+      .from('air_quality_results')
+      .select('*, sensor_readings(*)')
+      .eq('device_id', deviceId)
+      .order('created_at', { ascending: false })
+      .range(from, from + currentChunk - 1)
+
+    if (fromDatetime) query = query.gte('created_at', fromDatetime)
+    if (toDatetime)   query = query.lte('created_at', toDatetime)
+
+    const { data, error } = await query
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (!data || data.length === 0) break
+
+    rawData.push(...data)
+    if (data.length < currentChunk) break
+    from += currentChunk
+  }
+
+  if (rawData.length === 0) return NextResponse.json({ data: [] })
 
   const cleanRawData = rawData.filter(row => {
     const reading = (row as any).sensor_readings

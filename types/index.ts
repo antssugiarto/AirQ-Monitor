@@ -1,7 +1,7 @@
 export type DeviceStatus = 'Aktif' | 'Nonaktif' | 'Bermasalah'
 export type IspuCategory = 'Baik' | 'Sedang' | 'Tidak Sehat' | 'Sangat Tidak Sehat' | 'Berbahaya'
 export type AirQualityStatus = IspuCategory | 'Mengumpulkan data'
-export type Timeframe = '5s' | '1m' | '5m' | '30m' | '1h' | '1d' | '1w'
+export type Timeframe = '5s' | '1m' | '5m' | '30m' | '1h' | '1d'
 export type IspuMode = 'realtime' | 'regulatory'
 export type NotificationChannel = 'email' | 'telegram' | 'push'
 

@@ -36,7 +36,7 @@ interface Props {
   ispuMode?: IspuMode
 }
 
-const TIMEFRAMES = ['5s', '1m', '5m', '30m', '1h', '1d', '1w'] as const
+const TIMEFRAMES = ['5s', '1m', '5m', '30m', '1h', '1d'] as const
 const SHORT_TIMEFRAMES = ['5s', '1m', '5m', '30m'] as const
 const TABS = ['ISPU', 'PM2.5', 'CO'] as const
 
@@ -91,8 +91,6 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   const handleTabChange = (tab: typeof TABS[number]) => {
     if (tab === activeTab) return
     setActiveTab(tab)
-    setIsLocked(true)
-    zoomRangeRef.current = null
     if (tab === 'ISPU') {
       setTimeframe(ispuMode === 'realtime' ? '5s' : '1h')
     } else {
@@ -230,7 +228,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   const times = reversed.map(h => {
     const rawTime = h.created_at || h.recorded_at || ''
     const d = new Date(rawTime)
-    if (timeframe === '1d' || timeframe === '1w') {
+    if (timeframe === '1d') {
       return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
     }
     const dateStr = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
@@ -405,8 +403,6 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
                   onClick={() => {
                     if (!isDisabled) {
                       setTimeframe(tf)
-                      setIsLocked(true)
-                      zoomRangeRef.current = null
                       triggerFlowAnimation()
                     }
                   }}
