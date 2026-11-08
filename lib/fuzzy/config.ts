@@ -1,41 +1,40 @@
-import { FuzzyVariable } from './types'
+import { FuzzyVariable, MembershipFunction } from './types'
 import { IspuCategory } from '@/types'
 
-// Konfigurasi variabel input fuzzy berdasarkan Peraturan Menteri LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020
-// Satuan konsentrasi dalam µg/m³
+// Variabel input fuzzy berbasis Tabel A Lampiran I Permen LHK No. 14 Tahun 2020
+// Batas resmi regulasi dijadikan titik temu transisi (crossover mu = 0.5)
 export const FUZZY_VARIABLES = {
   pm25: {
     name: 'PM2.5',
     labels: {
-      'Baik':               { type: 'trapezoid', params: [0, 0, 10.0, 15.5] },
-      'Sedang':             { type: 'triangle',  params: [15.5, 35.45, 55.4] },
-      'Tidak Sehat':        { type: 'triangle',  params: [55.4, 102.9, 150.4] },
-      'Sangat Tidak Sehat': { type: 'triangle',  params: [150.4, 200.4, 250.4] },
-      'Berbahaya':          { type: 'trapezoid', params: [200.4, 250.4, 500.0, 500.0] },
+      'Baik':               { type: 'trapezoid', params: [0, 0, 13.5, 17.5] },
+      'Sedang':             { type: 'trapezoid', params: [13.5, 17.5, 50.4, 60.4] },
+      'Tidak Sehat':        { type: 'trapezoid', params: [50.4, 60.4, 140.4, 160.4] },
+      'Sangat Tidak Sehat': { type: 'trapezoid', params: [140.4, 160.4, 235.4, 265.4] },
+      'Berbahaya':          { type: 'trapezoid', params: [235.4, 265.4, 500.0, 500.0] },
     },
   },
   co: {
     name: 'Karbon Monoksida',
     labels: {
-      'Baik':               { type: 'trapezoid', params: [0, 0, 2000, 4000] },
-      'Sedang':             { type: 'triangle',  params: [4000, 6000, 8000] },
-      'Tidak Sehat':        { type: 'triangle',  params: [8000, 11500, 15000] },
-      'Sangat Tidak Sehat': { type: 'triangle',  params: [15000, 22500, 30000] },
-      'Berbahaya':          { type: 'trapezoid', params: [22500, 30000, 45000, 45000] },
+      'Baik':               { type: 'trapezoid', params: [0, 0, 3600, 4400] },
+      'Sedang':             { type: 'trapezoid', params: [3600, 4400, 7200, 8800] },
+      'Tidak Sehat':        { type: 'trapezoid', params: [7200, 8800, 13500, 16500] },
+      'Sangat Tidak Sehat': { type: 'trapezoid', params: [13500, 16500, 27000, 33000] },
+      'Berbahaya':          { type: 'trapezoid', params: [27000, 33000, 45000, 45000] },
     },
   },
 } as const satisfies Record<string, FuzzyVariable>
 
-// Nilai crisp (singleton) representatif untuk setiap label output (skala ISPU 0–500)
-export const FUZZY_OUTPUT_SINGLETONS: Record<IspuCategory, number> = {
-  'Baik': 25,
-  'Sedang': 75,
-  'Tidak Sehat': 150,
-  'Sangat Tidak Sehat': 250,
-  'Berbahaya': 400,
+// Fungsi keanggotaan output pada skala semesta ISPU (0–500) untuk defuzzifikasi
+export const FUZZY_OUTPUT_MF: Record<IspuCategory, MembershipFunction> = {
+  'Baik':               { type: 'trapezoid', params: [0, 0, 25, 50] },
+  'Sedang':             { type: 'triangle',  params: [50, 75, 100] },
+  'Tidak Sehat':        { type: 'triangle',  params: [100, 150, 200] },
+  'Sangat Tidak Sehat': { type: 'triangle',  params: [200, 250, 300] },
+  'Berbahaya':          { type: 'trapezoid', params: [300, 400, 500, 500] },
 }
 
-// Menentukan kategori kualitas udara berdasarkan skor ISPU (Lampiran II Permen LHK 14/2020)
 export function getStatusFromScore(score: number): IspuCategory {
   if (score <= 50)  return 'Baik'
   if (score <= 100) return 'Sedang'

@@ -21,5 +21,11 @@ export type FuzzyResult = {
   details: {
     inputs: Record<string, Record<string, number>>
     ruleOutputs: Record<string, number>
+    centroidScore?: number
   }
+  activeRules?: Array<{
+    id: string
+    alpha: number
+    outputLabel: string
+  }>
 }

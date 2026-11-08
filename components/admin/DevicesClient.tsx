@@ -9,7 +9,7 @@ import {
   Plus, Trash2, Eye, Pencil, Save,
   Search, ChevronLeft, ChevronRight,
   ArrowUpDown, ArrowUp, ArrowDown,
-  Copy, Check
+  Copy, Check, FileSpreadsheet
 } from 'lucide-react'
 import ModalShell from './ModalShell'
 
@@ -161,6 +161,17 @@ function DetailModal({ device, onClose }: { device: DeviceWithLocation; onClose:
               <span className="text-[13px] font-medium text-[#2A2A2A]">{row.value}</span>
             </div>
           ))}
+        </div>
+
+        <div className="pt-5 mt-5 border-t border-[#E5E2DC]">
+          <a
+            href={`/api/admin/devices/${device.id}/export`}
+            download
+            className={`w-full ${BTN_SECONDARY} hover:border-[#2A2A2A] hover:text-[#2A2A2A]`}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            Export Dataset Excel (.csv)
+          </a>
         </div>
       </div>
     </ModalShell>
@@ -510,6 +521,10 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
                             className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-[#2A2A2A] hover:bg-[#DCD9D4] transition-colors duration-150">
                             <Eye className="h-3.5 w-3.5" />
                           </button>
+                          <a href={`/api/admin/devices/${dev.id}/export`} download title="Export Dataset Excel (.csv)"
+                            className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-emerald-600 hover:bg-emerald-50 transition-colors duration-150">
+                            <FileSpreadsheet className="h-3.5 w-3.5" />
+                          </a>
                           <button onClick={() => setEditDevice(dev)} title="Ubah"
                             className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-amber-600 hover:bg-amber-50 transition-colors duration-150">
                             <Pencil className="h-3.5 w-3.5" />

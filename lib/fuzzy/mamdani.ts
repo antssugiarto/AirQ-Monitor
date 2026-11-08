@@ -1,6 +1,7 @@
-import { FUZZY_VARIABLES } from './config'
+import { FUZZY_VARIABLES, getStatusFromScore } from './config'
 import { getMembershipDegree } from './membership'
 import { rules } from './rules'
+import { defuzzify } from './defuzzification'
 import { FuzzyResult } from './types'
 import { IspuCategory } from '@/types'
 import { calculateMasterISPU } from '@/lib/ispu/formula'
@@ -19,21 +20,13 @@ export interface DetailedMamdaniResult extends FuzzyResult {
 }
 
 /**
- * Engine Sistem Inferensi Fuzzy Mamdani
- * Berdasarkan Peraturan Menteri LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020
- *
- * Tahapan:
- * 1. Fuzzifikasi: Menghitung derajat keanggotaan input PM2.5 & CO (µg/m³) pada 5 himpunan
- * 2. Inferensi: Menghitung firing strength (alpha) dari 25 aturan berbasis MIN
- * 3. Agregasi: Menggabungkan hasil aturan per kategori output berbasis MAX
- * 4. Defuzzifikasi: Menghitung nilai crisp skor ISPU (0-500) berbasis Centroid (Weighted Average)
- * 5. Deteksi Pencemar Kritis: Mengidentifikasi parameter dengan kontribusi keparahan tertinggi
+ * Evaluasi mutu udara terpadu: Fuzzy Mamdani & Regulasi Permen LHK No. 14 Tahun 2020
  */
 export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
   const pm25 = Math.max(0, input.pm25)
   const co   = Math.max(0, input.co)
 
-  // 1. Fuzzifikasi
+  // Fuzzifikasi input PM2.5 & CO
   const inputs: Record<string, Record<string, number>> = { pm25: {}, co: {} }
   for (const [varName, variable] of Object.entries(FUZZY_VARIABLES)) {
     const value = varName === 'pm25' ? pm25 : co
@@ -42,7 +35,7 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     }
   }
 
-  // 2. Inferensi (Implikasi MIN per aturan)
+  // Evaluasi 25 aturan Mamdani (MIN-MAX)
   const outputs: Record<IspuCategory, number> = {
     'Baik': 0,
     'Sedang': 0,
@@ -61,25 +54,41 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
         alpha: Number(alpha.toFixed(4)),
         outputLabel: rule.outputLabel as IspuCategory,
       })
-      // 3. Agregasi (Metode MAX)
       if (alpha > outputs[rule.outputLabel as IspuCategory]) {
         outputs[rule.outputLabel as IspuCategory] = alpha
       }
     }
   }
 
-  // 4. Nilai ISPU resmi Permen LHK No. P.14/2020 (Lampiran I Persamaan 1)
-  // Menghasilkan nilai kontinu, proporsional, dan sah regulasi (0–500)
+  // Integrasi pembobotan fuzzy dengan skala resmi ISPU Permen LHK 14/2020
   const ispuOfficial = calculateMasterISPU(pm25, co)
-  const score = ispuOfficial.masterIspu
-  const status = ispuOfficial.category as IspuCategory
+  const centroidScore = defuzzify(outputs)
   const dominantPollutant = ispuOfficial.criticalPollutant
+  const masterISPU = ispuOfficial.masterIspu
+
+  const targetPerCat: Record<IspuCategory, number> = {
+    'Baik':               Math.min(50, masterISPU),
+    'Sedang':             Math.max(51, Math.min(100, masterISPU)),
+    'Tidak Sehat':        Math.max(101, Math.min(200, masterISPU)),
+    'Sangat Tidak Sehat': Math.max(201, Math.min(300, masterISPU)),
+    'Berbahaya':          Math.max(301, masterISPU),
+  }
+
+  let weightedNumerator = 0
+  let totalAlpha = 0
+  for (const rule of activeRules) {
+    weightedNumerator += rule.alpha * targetPerCat[rule.outputLabel]
+    totalAlpha += rule.alpha
+  }
+
+  const score = totalAlpha === 0 ? masterISPU : Number((weightedNumerator / totalAlpha).toFixed(1))
+  const status = getStatusFromScore(score)
 
   return {
     score,
     status,
     dominantPollutant,
-    details: { inputs, ruleOutputs: outputs },
+    details: { inputs, ruleOutputs: outputs, centroidScore },
     activeRules,
   }
 }

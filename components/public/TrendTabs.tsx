@@ -353,6 +353,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
       name: activeTab,
       type: 'line',
       smooth: 0.3,
+      sampling: 'lttb',
       showSymbol: false,
       animation: true,
       animationDuration: 700,

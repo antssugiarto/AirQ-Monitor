@@ -125,7 +125,7 @@ function buildUserPrompt(input: AiRecommendationInput): string {
 
   return `Kondisi Kualitas Udara Terkini:
 - Kategori Status: ${input.status}
-- Nilai Indeks (ISPU / Fuzzy Score): ${input.score.toFixed(0)}
+- Nilai Indeks Kualitas Udara (Fuzzy-ISPU): ${input.score.toFixed(1)}
 - Konsentrasi PM2.5: ${input.pm25.toFixed(1)} µg/m³
 - Konsentrasi CO: ${input.co.toFixed(1)} µg/m³
 - Polutan Dominan: ${input.dominantPollutant || 'PM2.5'}
