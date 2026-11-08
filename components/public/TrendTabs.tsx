@@ -246,9 +246,9 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
 
   const { data: dataPoints, color } = tabConfig[activeTab]
 
-  // Tampilkan ~300 titik terakhir secara default jika data banyak
-  const zoomStart = reversed.length > 300
-    ? Math.max(0, Math.floor(100 - 30000 / reversed.length))
+  // Tampilkan seluruh rentang data secara default (zoom aktif jika data melampaui 600 titik)
+  const zoomStart = reversed.length > 600
+    ? Math.max(0, Math.floor(100 - 60000 / reversed.length))
     : 0
 
   const activeZoomStart = isLocked ? zoomStart : (zoomRangeRef.current?.start ?? zoomStart)
