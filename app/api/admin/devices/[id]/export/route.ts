@@ -20,7 +20,7 @@ function escapeCsvField(val: any): string {
 function formatWib(isoString: string): string {
   try {
     const d = new Date(isoString)
-    return d.toLocaleString('id-ID', {
+    return new Intl.DateTimeFormat('sv-SE', {
       timeZone: 'Asia/Jakarta',
       year: 'numeric',
       month: '2-digit',
@@ -29,7 +29,7 @@ function formatWib(isoString: string): string {
       minute: '2-digit',
       second: '2-digit',
       hour12: false,
-    }).replace(/\./g, ':')
+    }).format(d)
   } catch {
     return isoString
   }
@@ -60,74 +60,68 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const deviceName = device.name || device.id
     const locationName = (device.locations as any)?.name || 'Belum Dipasang'
 
-    // Ambil riwayat pembacaan sensor secara bertahap
-    const allReadings: any[] = []
-    const CHUNK_SIZE = 2500
-    let from = 0
+    // Hitung total record sensor khusus untuk perangkat ini
+    const { count, error: countErr } = await supabase
+      .from('sensor_readings')
+      .select('id', { count: 'exact', head: true })
+      .eq('device_id', deviceId)
 
-    while (true) {
-      const { data, error } = await supabase
-        .from('sensor_readings')
-        .select('id, created_at, pm25, co')
-        .eq('device_id', deviceId)
-        .order('created_at', { ascending: true })
-        .range(from, from + CHUNK_SIZE - 1)
-
-      if (error) {
-        return NextResponse.json({ error: `Gagal membaca sensor: ${error.message}` }, { status: 500 })
-      }
-
-      if (!data || data.length === 0) break
-      allReadings.push(...data)
-      if (data.length < CHUNK_SIZE) break
-      from += CHUNK_SIZE
+    if (countErr) {
+      return NextResponse.json({ error: `Gagal membaca sensor: ${countErr.message}` }, { status: 500 })
     }
 
-    const rows = allReadings.map((reading, index) => {
+    const totalRows = count || 0
+    let allReadings: any[] = []
+
+    if (totalRows > 0) {
+      const CHUNK_SIZE = 1000
+      const totalChunks = Math.ceil(totalRows / CHUNK_SIZE)
+
+      // Ambil seluruh data sensor secara paralel
+      const promises = Array.from({ length: totalChunks }, (_, i) =>
+        supabase
+          .from('sensor_readings')
+          .select('created_at, pm25, co')
+          .eq('device_id', deviceId)
+          .order('created_at', { ascending: true })
+          .range(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE - 1)
+      )
+
+      const results = await Promise.all(promises)
+      allReadings = results.flatMap(r => r.data || [])
+    }
+
+    const rows = allReadings.map(reading => {
       const pm25Val = Number(reading.pm25) || 0
       const coVal = Number(reading.co) || 0
       const fuzzy = evaluateAirQuality(pm25Val, coVal)
 
-      const activeRulesStr = (fuzzy.activeRules || [])
-        .map((ar: { id: string; alpha: number }) => `${ar.id}(${ar.alpha})`)
-        .join('; ') || '-'
-
       return {
-        no: index + 1,
-        waktuWib: formatWib(reading.created_at),
-        waktuUtc: reading.created_at,
+        waktu: formatWib(reading.created_at),
         deviceId: device.id,
-        deviceName,
-        locationName,
+        lokasi: locationName,
         pm25: Number(pm25Val.toFixed(1)),
         co: Number(coVal.toFixed(1)),
         score: fuzzy.score,
         status: fuzzy.status,
-        dominantPollutant: fuzzy.dominantPollutant,
-        activeRules: activeRulesStr,
       }
     })
 
     const sanitizedDeviceName = deviceName.replace(/[^a-zA-Z0-9_-]/g, '_')
     const dateStr = new Date().toISOString().slice(0, 10)
 
+    const headers = [
+      'Waktu',
+      'ID_Perangkat',
+      'Lokasi',
+      'PM25_ugm3',
+      'CO_ugm3',
+      'Indeks_ISPU_Realtime',
+      'Kategori_ISPU_Realtime',
+    ]
+
     // Format Excel XML (.xls)
     if (format === 'xls' || format === 'excel') {
-      const headers = [
-        'No',
-        'Waktu (WIB)',
-        'Timestamp UTC',
-        'ID Perangkat',
-        'Nama Perangkat',
-        'Lokasi',
-        'PM2.5 (µg/m³)',
-        'CO (µg/m³)',
-        'Skor ISPU-Fuzzy',
-        'Status Kualitas Udara',
-        'Polutan Dominan',
-        'Aturan Fuzzy Terpicu',
-      ]
-
       let xml = `<?xml version="1.0"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
@@ -151,18 +145,13 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
  </Styles>
  <Worksheet ss:Name="Dataset_${sanitizedDeviceName.slice(0, 20)}">
   <Table>
-   <Column ss:Width="40"/>
-   <Column ss:Width="130"/>
-   <Column ss:Width="150"/>
-   <Column ss:Width="100"/>
-   <Column ss:Width="130"/>
+   <Column ss:Width="140"/>
    <Column ss:Width="120"/>
-   <Column ss:Width="90"/>
-   <Column ss:Width="90"/>
+   <Column ss:Width="180"/>
    <Column ss:Width="100"/>
-   <Column ss:Width="120"/>
    <Column ss:Width="100"/>
-   <Column ss:Width="160"/>
+   <Column ss:Width="140"/>
+   <Column ss:Width="140"/>
    <Row ss:Height="24">
 ${headers.map(h => `    <Cell ss:StyleID="Header"><Data ss:Type="String">${h}</Data></Cell>`).join('\n')}
    </Row>
@@ -170,18 +159,13 @@ ${headers.map(h => `    <Cell ss:StyleID="Header"><Data ss:Type="String">${h}</D
 
       for (const r of rows) {
         xml += `   <Row ss:Height="20">
-    <Cell ss:StyleID="CellNum"><Data ss:Type="Number">${r.no}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.waktuWib}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.waktuUtc}</Data></Cell>
+    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.waktu}</Data></Cell>
     <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.deviceId}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.deviceName}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.locationName}</Data></Cell>
+    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.lokasi}</Data></Cell>
     <Cell ss:StyleID="CellNum"><Data ss:Type="Number">${r.pm25}</Data></Cell>
     <Cell ss:StyleID="CellNum"><Data ss:Type="Number">${r.co}</Data></Cell>
     <Cell ss:StyleID="CellNum"><Data ss:Type="Number">${r.score}</Data></Cell>
     <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.status}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.dominantPollutant}</Data></Cell>
-    <Cell ss:StyleID="Cell"><Data ss:Type="String">${r.activeRules}</Data></Cell>
    </Row>\n`
       }
 
@@ -198,40 +182,19 @@ ${headers.map(h => `    <Cell ss:StyleID="Header"><Data ss:Type="String">${h}</D
     }
 
     // Format CSV dengan UTF-8 BOM
-    const headers = [
-      'No',
-      'Waktu_WIB',
-      'Timestamp_UTC',
-      'ID_Perangkat',
-      'Nama_Perangkat',
-      'Lokasi',
-      'PM25_ugm3',
-      'CO_ugm3',
-      'Indeks_ISPU_Fuzzy',
-      'Kategori_Kualitas_Udara',
-      'Polutan_Dominan',
-      'Aturan_Fuzzy_Terpicu',
-    ]
-
     const csvLines = [headers.join(',')]
     for (const r of rows) {
       csvLines.push([
-        r.no,
-        escapeCsvField(r.waktuWib),
-        escapeCsvField(r.waktuUtc),
+        r.waktu,
         escapeCsvField(r.deviceId),
-        escapeCsvField(r.deviceName),
-        escapeCsvField(r.locationName),
+        escapeCsvField(r.lokasi),
         r.pm25,
         r.co,
         r.score,
         escapeCsvField(r.status),
-        escapeCsvField(r.dominantPollutant),
-        escapeCsvField(r.activeRules),
       ].join(','))
     }
 
-    // Prepend UTF-8 BOM agar Microsoft Excel langsung mengenali karakter dan format kolom
     const csvContent = '\uFEFF' + csvLines.join('\r\n')
 
     return new NextResponse(csvContent, {
