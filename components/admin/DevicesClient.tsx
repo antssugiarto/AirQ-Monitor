@@ -517,11 +517,11 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
                       <td className="px-5 py-3.5"><StatusText status={devStatus} /></td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center justify-center gap-0.5">
-                          <button onClick={() => setDetailDevice(dev)} title="Lihat Detail"
+                          <button onClick={() => setDetailDevice(dev)} title="Detail"
                             className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-[#2A2A2A] hover:bg-[#DCD9D4] transition-colors duration-150">
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          <a href={`/api/admin/devices/${dev.id}/export`} download title="Export Dataset Excel (.csv)"
+                          <a href={`/api/admin/devices/${dev.id}/export`} download title="Export"
                             className="h-7 w-7 flex items-center justify-center text-[#8C8C8C] hover:text-emerald-600 hover:bg-emerald-50 transition-colors duration-150">
                             <FileSpreadsheet className="h-3.5 w-3.5" />
                           </a>
