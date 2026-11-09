@@ -4,7 +4,6 @@ export * from './types'
 export * from './config'
 export * from './membership'
 export * from './rules'
-export * from './defuzzification'
 export * from './mamdani'
 
 /**

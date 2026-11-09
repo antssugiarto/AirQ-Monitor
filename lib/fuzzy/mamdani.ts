@@ -1,7 +1,6 @@
 import { FUZZY_VARIABLES, getStatusFromScore } from './config'
 import { getMembershipDegree } from './membership'
 import { rules } from './rules'
-import { defuzzify } from './defuzzification'
 import { FuzzyResult } from './types'
 import { IspuCategory } from '@/types'
 import { calculateMasterISPU } from '@/lib/ispu/formula'
@@ -20,13 +19,15 @@ export interface DetailedMamdaniResult extends FuzzyResult {
 }
 
 /**
- * Evaluasi mutu udara terpadu: Fuzzy Mamdani & Regulasi Permen LHK No. 14 Tahun 2020
+ * Evaluasi mutu udara: Sistem Inferensi Fuzzy Mamdani (Defuzzifikasi Weighted Average)
+ * Terkalibrasi dengan Peraturan Menteri LHK No. 14 Tahun 2020
  */
 export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
   const pm25 = Math.max(0, input.pm25)
   const co   = Math.max(0, input.co)
 
-  // Fuzzifikasi input PM2.5 & CO
+  // 1. TAHAP FUZZIFIKASI
+  // Menghitung derajat keanggotaan (μ) nilai riil sensor ke kurva trapesium input
   const inputs: Record<string, Record<string, number>> = { pm25: {}, co: {} }
   for (const [varName, variable] of Object.entries(FUZZY_VARIABLES)) {
     const value = varName === 'pm25' ? pm25 : co
@@ -35,7 +36,8 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     }
   }
 
-  // Evaluasi 25 aturan Mamdani (MIN-MAX)
+  // 2. TAHAP EVALUASI ATURAN (INFERENSI MIN)
+  // Mengevaluasi 25 aturan Mamdani. Operator AND dimodelkan dengan fungsi MIN
   const outputs: Record<IspuCategory, number> = {
     'Baik': 0,
     'Sedang': 0,
@@ -54,15 +56,17 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
         alpha: Number(alpha.toFixed(4)),
         outputLabel: rule.outputLabel as IspuCategory,
       })
+      // 3. TAHAP AGREGASI (KOMBINASI MAX)
+      // Menggabungkan kekuatan antar-aturan untuk kategori output yang sama
       if (alpha > outputs[rule.outputLabel as IspuCategory]) {
         outputs[rule.outputLabel as IspuCategory] = alpha
       }
     }
   }
 
-  // Integrasi pembobotan fuzzy dengan skala resmi ISPU Permen LHK 14/2020
+  // 4. TAHAP DEFUZZIFIKASI (WEIGHTED AVERAGE)
+  // Menghitung nilai tegas (crisp value) dengan rata-rata terbobot target resmi ISPU
   const ispuOfficial = calculateMasterISPU(pm25, co)
-  const centroidScore = defuzzify(outputs)
   const dominantPollutant = ispuOfficial.criticalPollutant
   const masterISPU = Math.min(500, Math.max(0, ispuOfficial.masterIspu))
 
@@ -89,7 +93,7 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     score,
     status,
     dominantPollutant,
-    details: { inputs, ruleOutputs: outputs, centroidScore },
+    details: { inputs, ruleOutputs: outputs },
     activeRules,
   }
 }
