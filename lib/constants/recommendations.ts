@@ -154,7 +154,7 @@ export function getPermenLhkFallbackNarrative(status: string): string {
     case 'Berbahaya':
       return 'Kondisi darurat kualitas udara Berbahaya yang dapat merugikan kesehatan secara serius bagi seluruh populasi. Dilarang melakukan aktivitas di luar ruangan, segel seluruh celah ventilasi rumah, dan segera cari pertolongan medis jika timbul gejala sesak napas berat.';
     case 'Mengumpulkan data':
-      return 'Sistem sedang menghimpun sampel polutan selama 24 jam pertama sesuai kaidah ISPU resmi. Tetap jaga sirkulasi udara ruangan dan kenakan masker sederhana jika beraktivitas di area jalan berdebu.';
+      return 'Sistem sedang menghimpun sampel polutan selama 24 jam pertama sesuai ketentuan regulasi resmi. Tetap jaga sirkulasi udara ruangan dan kenakan masker sederhana jika beraktivitas di area jalan berdebu.';
     default:
       return 'Tetap perhatikan respon tubuh, terapkan protokol perlindungan masker dan ventilasi ruangan sesuai kualitas udara sekitar.';
   }

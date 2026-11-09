@@ -131,7 +131,7 @@ export default function SimulatorPage() {
 
       if (res.ok && data?.data?.result) {
         const r = data.data.result
-        addLog(`[24 Jam] Selesai (${data.data.pointsInserted} sampel). ISPU: ${r.fuzzy_score.toFixed(1)} (${r.status}) · Polutan: ${r.dominant_pollutant ?? 'PM2.5'}`)
+        addLog(`[24 Jam] Selesai (${data.data.pointsInserted} sampel). Skor: ${r.fuzzy_score.toFixed(1)} (${r.status}) · Polutan: ${r.dominant_pollutant ?? 'PM2.5'}`)
       } else {
         addLog(`[24 Jam] Gagal: ${data?.error || 'Respons tidak valid'}`, true)
       }
@@ -176,7 +176,7 @@ export default function SimulatorPage() {
         setSubscribersCount(data.subscribersCount)
         const d = data.data
         if (data.subscribersCount > 0) {
-          addLog(`[Web Push] Terkirim ke ${data.subscribersCount} browser. Status: ${d.status} (ISPU: ${d.fuzzyScore.toFixed(1)}) · ${d.locationName}`)
+          addLog(`[Web Push] Terkirim ke ${data.subscribersCount} browser. Status: ${d.status} (Skor: ${d.fuzzyScore.toFixed(1)}) · ${d.locationName}`)
         } else {
           addLog(`[Web Push] Evaluasi tersimpan (${d.status}), belum ada browser terdaftar. Buka beranda untuk berlangganan.`, true)
         }
@@ -257,14 +257,13 @@ export default function SimulatorPage() {
         } else {
           const isRecalc = data.data?.isHourlyRecalculated
           const avg24 = data.data?.twentyFourHourAverage
-          const ispuInfo = data.data?.ispuOfficial ? ` · ISPU: ${data.data.ispuOfficial.masterIspu}` : ''
           const avgInfo = avg24?.is24HourComplete
             ? ` [24h Avg: PM2.5=${avg24.avgPm25}]`
             : ' [24h: Mengumpulkan]'
 
           if (isRecalc) {
             const tag = forceRecalculate ? 'Bypass' : 'Jam Genap'
-            addLog(`[${tag}] ${deviceId}: Evaluasi ISPU · Skor ${r.fuzzy_score.toFixed(1)} (${r.status})${ispuInfo}${avgInfo} · PM2.5: ${actualPm25.toFixed(1)}, CO: ${actualCo.toFixed(1)}`)
+            addLog(`[${tag}] ${deviceId}: Evaluasi Mutu Udara · Skor ${r.fuzzy_score.toFixed(1)} (${r.status})${avgInfo} · PM2.5: ${actualPm25.toFixed(1)}, CO: ${actualCo.toFixed(1)}`)
           } else {
             addLog(`[Transmisi] ${deviceId}: PM2.5: ${actualPm25.toFixed(1)} µg/m³, CO: ${actualCo.toFixed(1)} µg/m³ · Status: ${r.status}`)
           }
@@ -306,7 +305,7 @@ export default function SimulatorPage() {
           const isRecalc = data.data?.isHourlyRecalculated
 
           if (isRecalc) {
-            addLog(`[Auto ISPU] Evaluasi: ${r.fuzzy_score.toFixed(1)} (${r.status}) · PM2.5: ${actualPm25.toFixed(1)} µg/m³`)
+            addLog(`[Auto Evaluasi] Skor: ${r.fuzzy_score.toFixed(1)} (${r.status}) · PM2.5: ${actualPm25.toFixed(1)} µg/m³`)
           } else {
             addLog(`[Auto 5s] PM2.5: ${actualPm25.toFixed(1)}, CO: ${actualCo.toFixed(1)} · Status: ${r.status}`)
           }
@@ -346,7 +345,7 @@ export default function SimulatorPage() {
               </h1>
             </div>
             <p className="text-[13px] sm:text-[14px] text-[#595959] max-w-md">
-              Simulasi transmisi data sensor, evaluasi ISPU, serta verifikasi notifikasi Web Push publik.
+              Simulasi transmisi data sensor, evaluasi kualitas udara, serta verifikasi notifikasi Web Push publik.
             </p>
           </div>
         </div>
@@ -530,7 +529,7 @@ export default function SimulatorPage() {
                       Bypass Siklus 1 Jam
                     </Label>
                     <p className="text-[11px] text-[#8C8C8C] mt-0.5">
-                      Evaluasi ISPU langsung dijalankan saat data dikirim.
+                      Evaluasi kualitas udara langsung dijalankan saat data dikirim.
                     </p>
                   </div>
                   <Switch

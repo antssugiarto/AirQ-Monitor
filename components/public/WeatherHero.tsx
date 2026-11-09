@@ -608,7 +608,7 @@ export default function WeatherHero({
                   <div className="flex flex-col gap-2 sm:gap-3">
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
                       <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
-                        ISPU
+                        SKOR
                       </span>
                     </div>
                     <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
@@ -668,7 +668,7 @@ export default function WeatherHero({
                 <div className="flex flex-col gap-2 sm:gap-3">
                   <div className="flex items-center gap-2 whitespace-nowrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
-                      ISPU
+                      SKOR
                     </span>
                   </div>
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />

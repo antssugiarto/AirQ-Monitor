@@ -852,11 +852,11 @@ export default function RekomendasiMitigasiClient({
 
                 <div className="w-px self-stretch bg-[#DCD9D4] hidden sm:block" />
 
-                {/* ISPU */}
+                {/* Skor Kualitas Udara */}
                 <div className="flex flex-col">
                   <div className="flex items-center gap-1.5 whitespace-nowrap mb-1 flex-wrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
-                      ISPU
+                      SKOR
                     </span>
                     {isAbnormal ? (
                       <>

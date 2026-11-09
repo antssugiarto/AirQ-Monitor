@@ -1,0 +1,69 @@
+[System]
+Name='kualitas_udara'
+Type='mamdani'
+Version=2.0
+NumInputs=2
+NumOutputs=1
+NumRules=25
+AndMethod='min'
+OrMethod='max'
+ImpMethod='min'
+AggMethod='max'
+DefuzzMethod='centroid'
+
+[Input1]
+Name='PM25'
+Range=[0 500]
+NumMFs=5
+MF1='Baik':'trapmf',[0 0 14 17]
+MF2='Sedang':'trapmf',[14 17 49.9 60.9]
+MF3='Tidak_Sehat':'trapmf',[49.9 60.9 135.4 165.4]
+MF4='Sangat_Tidak_Sehat':'trapmf',[135.4 165.4 225.4 275.4]
+MF5='Berbahaya':'trapmf',[225.4 275.4 500 500]
+
+[Input2]
+Name='CO'
+Range=[0 45000]
+NumMFs=5
+MF1='Baik':'trapmf',[0 0 3600 4400]
+MF2='Sedang':'trapmf',[3600 4400 7200 8800]
+MF3='Tidak_Sehat':'trapmf',[7200 8800 13500 16500]
+MF4='Sangat_Tidak_Sehat':'trapmf',[13500 16500 27000 33000]
+MF5='Berbahaya':'trapmf',[27000 33000 45000 45000]
+
+[Output1]
+Name='Status_ISPU'
+Range=[0 500]
+NumMFs=5
+MF1='Baik':'trapmf',[0 0 25 50]
+MF2='Sedang':'trimf',[50 75 100]
+MF3='Tidak_Sehat':'trimf',[100 150 200]
+MF4='Sangat_Tidak_Sehat':'trimf',[200 250 300]
+MF5='Berbahaya':'trapmf',[300 400 500 500]
+
+[Rules]
+1 1, 1 (1) : 1
+1 2, 2 (1) : 1
+1 3, 3 (1) : 1
+1 4, 4 (1) : 1
+1 5, 5 (1) : 1
+2 1, 2 (1) : 1
+2 2, 2 (1) : 1
+2 3, 3 (1) : 1
+2 4, 4 (1) : 1
+2 5, 5 (1) : 1
+3 1, 3 (1) : 1
+3 2, 3 (1) : 1
+3 3, 3 (1) : 1
+3 4, 4 (1) : 1
+3 5, 5 (1) : 1
+4 1, 4 (1) : 1
+4 2, 4 (1) : 1
+4 3, 4 (1) : 1
+4 4, 4 (1) : 1
+4 5, 5 (1) : 1
+5 1, 5 (1) : 1
+5 2, 5 (1) : 1
+5 3, 5 (1) : 1
+5 4, 5 (1) : 1
+5 5, 5 (1) : 1

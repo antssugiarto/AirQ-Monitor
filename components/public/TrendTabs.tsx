@@ -38,10 +38,10 @@ interface Props {
 
 const TIMEFRAMES = ['5s', '1m', '5m', '30m', '1h', '1d'] as const
 const SHORT_TIMEFRAMES = ['5s', '1m', '5m', '30m'] as const
-const TABS = ['ISPU', 'PM2.5', 'CO'] as const
+const TABS = ['Skor', 'PM2.5', 'CO'] as const
 
 export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMode = 'realtime' }: Props) {
-  const [activeTab, setActiveTab] = useState<typeof TABS[number]>('ISPU')
+  const [activeTab, setActiveTab] = useState<typeof TABS[number]>('Skor')
   const [timeframe, setTimeframe] = useState<typeof TIMEFRAMES[number]>(() => {
     return ispuMode === 'realtime' ? '5s' : '1h'
   })
@@ -91,7 +91,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   const handleTabChange = (tab: typeof TABS[number]) => {
     if (tab === activeTab) return
     setActiveTab(tab)
-    if (tab === 'ISPU') {
+    if (tab === 'Skor') {
       setTimeframe(ispuMode === 'realtime' ? '5s' : '1h')
     } else {
       setTimeframe('5s')
@@ -118,7 +118,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   }
 
   useEffect(() => {
-    if (activeTab !== 'ISPU') return
+    if (activeTab !== 'Skor') return
     const needsSwitch =
       (ispuMode === 'regulatory' && (SHORT_TIMEFRAMES as readonly string[]).includes(timeframe)) ||
       (ispuMode === 'realtime' && timeframe === '1h')
@@ -213,7 +213,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
       if (fromDateTime && new Date(t) < new Date(fromDateTime)) return false
       return true
     })
-    activeData = activeTab === 'ISPU'
+    activeData = activeTab === 'Skor'
       ? filteredLive.map(r => {
           const fuzzy = evaluateAirQuality(Number(r.pm25) || 0, Number(r.co) || 0)
           return { ...r, fuzzy_score: fuzzy.score, status: fuzzy.status, dominant_pollutant: fuzzy.dominantPollutant }
@@ -239,7 +239,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
   })
 
   const tabConfig: Record<typeof TABS[number], { data: (number | null)[]; color: string }> = {
-    'ISPU':  { data: reversed.map(h => (h.status === 'Mengumpulkan data' ? null : (h.fuzzy_score ?? 0))), color: '#1A1816' },
+    'Skor':  { data: reversed.map(h => (h.status === 'Mengumpulkan data' ? null : (h.fuzzy_score ?? 0))), color: '#1A1816' },
     'PM2.5': { data: reversed.map(h => (h.pm25 !== undefined ? h.pm25 : (h.sensor_readings?.pm25 ?? 0))), color: '#CA8A04' },
     'CO':    { data: reversed.map(h => (h.co !== undefined ? h.co : (h.sensor_readings?.co ?? 0))),       color: '#EA580C' },
   }
@@ -298,11 +298,11 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
           : item.name
         const headerText = dateStr ? `${dateStr} · ${timeStr}` : timeStr
 
-        const isIspu = activeTab === 'ISPU'
+        const isSkor = activeTab === 'Skor'
         const val = item.value != null
-          ? (isIspu ? Math.round(Number(item.value)) : Number(item.value).toFixed(1))
+          ? (isSkor ? Math.round(Number(item.value)) : Number(item.value).toFixed(1))
           : '--'
-        const unit = isIspu ? '' : ' µg/m³'
+        const unit = isSkor ? '' : ' µg/m³'
         const marker = `<span style="display:inline-block;margin-right:6px;border-radius:50%;width:8px;height:8px;background-color:${color};"></span>`
 
         return `
@@ -394,7 +394,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
               style={{ left: `${indicatorStyle.left}px`, width: `${indicatorStyle.width}px` }}
             />
             {TIMEFRAMES.map((tf) => {
-              const isDisabled = activeTab === 'ISPU' && ispuMode === 'regulatory' && (SHORT_TIMEFRAMES as readonly string[]).includes(tf)
+              const isDisabled = activeTab === 'Skor' && ispuMode === 'regulatory' && (SHORT_TIMEFRAMES as readonly string[]).includes(tf)
               const isActive = timeframe === tf
               return (
                 <button
@@ -407,7 +407,7 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
                       triggerFlowAnimation()
                     }
                   }}
-                  title={isDisabled ? 'Baku mutu ISPU regulasi dihitung berkala per 1 jam' : undefined}
+                  title={isDisabled ? 'Baku mutu regulasi dihitung berkala per 1 jam' : undefined}
                   className={`relative px-3 py-1.5 font-mono text-[11px] tracking-wider uppercase transition-colors duration-200 border-b-2 border-transparent ${
                     isDisabled
                       ? 'opacity-25 cursor-not-allowed text-[#A09890] pointer-events-none'

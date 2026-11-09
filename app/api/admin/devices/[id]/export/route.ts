@@ -115,8 +115,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       'Lokasi',
       'PM25_ugm3',
       'CO_ugm3',
-      'Skor_ISPU_Realtime',
-      'Kategori_ISPU_Realtime',
+      'Skor_Realtime',
+      'Kategori_Realtime',
     ]
 
     // Format Excel XML (.xls)

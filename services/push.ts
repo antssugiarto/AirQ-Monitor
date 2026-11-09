@@ -106,7 +106,7 @@ export async function sendPublicPushNotification(p: PublicPushPayload): Promise<
   }
 
   const body = [
-    `Status: ${p.airQualityStatus} (ISPU ${Math.round(p.fuzzyScore)})`,
+    `Status: ${p.airQualityStatus} (Skor ${Math.round(p.fuzzyScore)})`,
     `PM2.5: ${p.pm25.toFixed(1)} µg/m³, CO: ${p.co.toFixed(1)} µg/m³.`,
     narrative,
   ].join('\n')
@@ -145,7 +145,7 @@ export async function sendPublicPushNotification(p: PublicPushPayload): Promise<
   await insertNotificationLog({
     air_quality_result_id: p.airQualityResultId || null,
     channel:    'push',
-    message:    `Pembaruan Kualitas Udara — ${p.locationName}. Status: ${p.airQualityStatus} (ISPU ${Math.round(p.fuzzyScore)}). ${narrative}`,
+    message:    `Pembaruan Kualitas Udara — ${p.locationName}. Status: ${p.airQualityStatus} (Skor ${Math.round(p.fuzzyScore)}). ${narrative}`,
     is_success: successCount > 0,
   }).catch(err => console.error('[push] Gagal log push:', err))
 }

@@ -41,7 +41,7 @@ interface ParsedAiResponse {
 
 function buildSystemPrompt(): string {
   return `Anda adalah asisten AI resmi AirQ Monitor, sistem pemantauan kualitas udara terpercaya.
-Tugas Anda menarasikan hasil klasifikasi mutu udara, pedoman resmi PERMEN LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020 (Lampiran II.B: "Penjelasan Nilai ISPU"), serta protokol perlindungan pokok agar menjadi panduan yang komunikatif, manusiawi, elegan, dan menenangkan.
+Tugas Anda menarasikan hasil klasifikasi mutu udara, pedoman resmi PERMEN LHK No. P.14/MENLHK/SETJEN/KUM.1/7/2020 (Lampiran II.B: "Penjelasan Mutu Udara"), serta protokol perlindungan pokok agar menjadi panduan yang komunikatif, manusiawi, elegan, dan menenangkan.
 
 BATASAN MUTLAK:
 1. DILARANG mengubah kategori status kualitas udara yang sudah ditentukan.
@@ -125,7 +125,7 @@ function buildUserPrompt(input: AiRecommendationInput): string {
 
   return `Kondisi Kualitas Udara Terkini:
 - Kategori Status: ${input.status}
-- Nilai Indeks Kualitas Udara (Fuzzy-ISPU): ${input.score.toFixed(1)}
+- Nilai Skor Kualitas Udara: ${input.score.toFixed(1)}
 - Konsentrasi PM2.5: ${input.pm25.toFixed(1)} µg/m³
 - Konsentrasi CO: ${input.co.toFixed(1)} µg/m³
 - Polutan Dominan: ${input.dominantPollutant || 'PM2.5'}

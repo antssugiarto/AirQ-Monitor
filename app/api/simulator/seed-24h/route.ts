@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Riwayat data 24 jam berhasil disiapkan. ISPU kini resmi terhitung sesuai Permen LHK No. 14 Tahun 2020.',
+      message: 'Riwayat data 24 jam berhasil disiapkan. Evaluasi kualitas udara kini resmi terhitung sesuai ketentuan regulasi.',
       data: {
         pointsInserted: totalPoints,
         result: processResult.result,
