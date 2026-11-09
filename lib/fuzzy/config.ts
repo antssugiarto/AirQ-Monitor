@@ -8,7 +8,7 @@ export const FUZZY_VARIABLES = {
   pm25: {
     name: 'PM2.5',
     labels: {
-      'Baik':               { type: 'trapezoid', params: [0, 0, 0, 35.5] },
+      'Baik':               { type: 'trapezoid', params: [0, 0, 15.5, 35.5] },
       'Sedang':             { type: 'triangle',  params: [0, 35.5, 102.9] },
       'Tidak Sehat':        { type: 'triangle',  params: [35.5, 102.9, 200.4] },
       'Sangat Tidak Sehat': { type: 'triangle',  params: [102.9, 200.4, 375.2] },
@@ -18,7 +18,7 @@ export const FUZZY_VARIABLES = {
   co: {
     name: 'Karbon Monoksida',
     labels: {
-      'Baik':               { type: 'trapezoid', params: [0, 0, 0, 6000] },
+      'Baik':               { type: 'trapezoid', params: [0, 0, 4000, 6000] },
       'Sedang':             { type: 'triangle',  params: [0, 6000, 11500] },
       'Tidak Sehat':        { type: 'triangle',  params: [6000, 11500, 22500] },
       'Sangat Tidak Sehat': { type: 'triangle',  params: [11500, 22500, 37500] },
@@ -27,9 +27,8 @@ export const FUZZY_VARIABLES = {
   },
 } as const satisfies Record<string, FuzzyVariable>
 
-// Fungsi keanggotaan output pada semesta mutu udara (0–500) untuk defuzzifikasi
 export const FUZZY_OUTPUT_MF: Record<IspuCategory, MembershipFunction> = {
-  'Baik':               { type: 'trapezoid', params: [0, 0, 20, 50] },
+  'Baik':               { type: 'trapezoid', params: [0, 0, 25, 50] },
   'Sedang':             { type: 'triangle',  params: [25, 75, 125] },
   'Tidak Sehat':        { type: 'triangle',  params: [75, 150, 225] },
   'Sangat Tidak Sehat': { type: 'triangle',  params: [175, 250, 325] },
