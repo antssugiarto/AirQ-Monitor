@@ -23,6 +23,7 @@ export const SENSOR_CO_MAX_THRESHOLD = 200000
 
 const lastRealtimeStatusMap = new Map<string, AirQualityStatus>()
 const lastRealtimePushRecord = new Map<string, { status: AirQualityStatus; timestamp: number }>()
+const lastHourlyCheckMap = new Map<string, number>()
 
 interface SensorInput {
   device_id: string
@@ -409,7 +410,7 @@ export async function processSensorData(params: SensorInput) {
 
   // Evaluasi ISPU regulasi per 1 jam dari akumulasi 24 jam (Permen LHK No. 14/2020)
   const now = new Date()
-  const currentHourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0)
+  const currentHourStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0).getTime()
 
   // Ambil record hasil ISPU terakhir untuk perangkat ini
   const { data: latestResult } = await supabase
@@ -421,9 +422,13 @@ export async function processSensorData(params: SensorInput) {
     .maybeSingle()
 
   const alreadyCalculatedThisHour =
-    latestResult && new Date(latestResult.created_at).getTime() >= currentHourStart.getTime()
+    latestResult && new Date(latestResult.created_at).getTime() >= currentHourStart
 
-  const shouldRecalculate = !alreadyCalculatedThisHour || (latestResult?.status === 'Mengumpulkan data') || params.force_recalculate === true
+  const alreadyCheckedThisHour =
+    lastHourlyCheckMap.get(device.id) === currentHourStart
+
+  const shouldRecalculate =
+    (!alreadyCalculatedThisHour && !alreadyCheckedThisHour) || params.force_recalculate === true
 
   let result: (AirQualityResult & { sensor_readings?: SensorReading | null }) | null = null
   let isHourlyRecalculated = false
@@ -431,20 +436,14 @@ export async function processSensorData(params: SensorInput) {
   let ispuOfficial: ReturnType<typeof calculateMasterISPU> | null = null
   let avg24h: TwentyFourHourAverage | null = null
 
-  if (!shouldRecalculate && latestResult) {
-    // Jam berjalan: tetap gunakan hasil ISPU jam ini dan sertakan pembacaan sensor terbaru
-    result = {
-      ...latestResult,
-      sensor_readings: reading,
-    }
+  if (!shouldRecalculate) {
+    result = latestResult
+      ? { ...latestResult, sensor_readings: reading }
+      : null
     isHourlyRecalculated = false
   } else {
-    // Memasuki jam baru atau paksa hitung ulang: hitung ISPU berdasarkan 24 jam ke belakang
+    lastHourlyCheckMap.set(device.id, currentHourStart)
     avg24h = await getTwentyFourHourAverageReadings(device.id, safePm25, safeCo)
-
-    let fuzzyScore = 0
-    let airQualityStatus: AirQualityStatus = 'Mengumpulkan data'
-    let dominantPollutant: string | null = null
 
     const isComplete = avg24h.is24HourComplete || params.ignore_24h_constraint === true
 
@@ -452,23 +451,18 @@ export async function processSensorData(params: SensorInput) {
       const fuzzy = evaluateAirQuality(avg24h.avgPm25, avg24h.avgCo)
       fuzzyDetails = fuzzy
       ispuOfficial = calculateMasterISPU(avg24h.avgPm25, avg24h.avgCo)
-      fuzzyScore = fuzzy.score
-      airQualityStatus = fuzzy.status as AirQualityStatus
-      dominantPollutant = fuzzy.dominantPollutant
-    }
 
-    result = await insertAirQualityResult({
-      reading_id:         reading.id,
-      device_id:          device.id,
-      fuzzy_score:        fuzzyScore,
-      status:             airQualityStatus,
-      dominant_pollutant: dominantPollutant,
-    })
-    result.sensor_readings = reading
-    isHourlyRecalculated = true
+      result = await insertAirQualityResult({
+        reading_id:         reading.id,
+        device_id:          device.id,
+        fuzzy_score:        fuzzy.score,
+        status:             fuzzy.status as AirQualityStatus,
+        dominant_pollutant: fuzzy.dominantPollutant,
+      })
+      result.sensor_readings = reading
+      isHourlyRecalculated = true
 
-    // Kirim Web Push publik jika siklus jam reguler memicu status bahaya
-    if (isComplete && airQualityStatus !== 'Mengumpulkan data') {
+      // Kirim Web Push publik jika siklus jam reguler memicu status bahaya
       const { data: deviceLoc } = await supabase
         .from('devices')
         .select('locations(name)')
@@ -478,18 +472,21 @@ export async function processSensorData(params: SensorInput) {
       const locationName = (deviceLoc?.locations as { name?: string } | null)?.name ?? device.name
       const prevAirQualityStatus = (latestResult?.status as AirQualityStatus | null) ?? null
 
-      lastRealtimePushRecord.set(device.id, { status: airQualityStatus, timestamp: Date.now() })
+      lastRealtimePushRecord.set(device.id, { status: fuzzy.status as AirQualityStatus, timestamp: Date.now() })
 
       sendPublicPushNotification({
         locationName,
-        airQualityStatus,
+        airQualityStatus:    fuzzy.status as AirQualityStatus,
         prevAirQualityStatus,
-        fuzzyScore,
+        fuzzyScore:          fuzzy.score,
         pm25:                avg24h.avgPm25,
         co:                  avg24h.avgCo,
         airQualityResultId:  result.id,
-        dominantPollutant,
+        dominantPollutant:   fuzzy.dominantPollutant,
       }).catch(err => console.error('[sensor] Gagal kirim push publik:', err))
+    } else {
+      result = null
+      isHourlyRecalculated = false
     }
   }
 
