@@ -1060,7 +1060,7 @@ export default function RekomendasiMitigasiClient({
                 ) : (
                   <p className="font-mono text-[13px] text-[#8C8C8C] py-4">
                     {status === 'Mengumpulkan data'
-                      ? 'Sistem sedang menghimpun data konsentrasi polutan selama 24 jam pertama sesuai kaidah pengukuran ISPU resmi Permen LHK No. 14 Tahun 2020.'
+                      ? 'Sistem sedang menghimpun data konsentrasi polutan selama 24 jam pertama sesuai kaidah pengukuran kualitas udara resmi Permen LHK No. 14 Tahun 2020.'
                       : 'Data rekomendasi tidak tersedia untuk kondisi ini.'}
                   </p>
                 )}

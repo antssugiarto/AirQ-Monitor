@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
       .eq('device_id', device_id)
       .gte('created_at', currentHourStart)
 
-    // Picu pemrosesan sensor untuk menghasilkan nilai ISPU dan fuzzy perdana
+    // Picu pemrosesan sensor untuk menghasilkan evaluasi skor perdana
     const processResult = await processSensorData({
       device_id,
       pm25: basePm25,

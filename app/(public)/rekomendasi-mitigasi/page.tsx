@@ -11,7 +11,7 @@ export const revalidate = 0
 
 export const metadata = {
   title: 'AirQ Monitor',
-  description: 'Panduan dan rekomendasi mitigasi kualitas udara berdasarkan indeks standar pencemar udara (ISPU).',
+  description: 'Panduan dan rekomendasi mitigasi kualitas udara berdasarkan skor kualitas udara.',
 }
 
 export default async function RekomendasiPage() {

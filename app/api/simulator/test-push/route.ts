@@ -78,13 +78,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. Evaluasi ISPU dan Fuzzy Logic
+    // 3. Evaluasi Skor Kualitas Udara dengan Fuzzy Logic
     const fuzzy = evaluateAirQuality(simPm25, simCo)
     const airQualityStatus = fuzzy.status as AirQualityStatus
     const fuzzyScore = fuzzy.score
     const dominantPollutant = fuzzy.dominantPollutant
 
-    // 4. Simpan pembacaan sensor mentah dan hasil evaluasi ISPU
+    // 4. Simpan pembacaan sensor mentah dan hasil evaluasi skor
     const reading = await insertSensorReading({
       device_id,
       pm25: simPm25,
