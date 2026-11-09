@@ -39,7 +39,7 @@ MF1='Baik':'trapmf',[0 0 25 50]
 MF2='Sedang':'trimf',[25 75 125]
 MF3='Tidak_Sehat':'trimf',[75 150 225]
 MF4='Sangat_Tidak_Sehat':'trimf',[150 250 350]
-MF5='Berbahaya':'trapmf',[275 400 500 500]
+MF5='Berbahaya':'trapmf',[300 400 500 500]
 
 [Rules]
 1 1, 1 (1) : 1

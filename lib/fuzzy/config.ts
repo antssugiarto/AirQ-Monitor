@@ -32,7 +32,7 @@ export const FUZZY_OUTPUT_MF: Record<IspuCategory, MembershipFunction> = {
   'Sedang':             { type: 'triangle',  params: [25, 75, 125] },
   'Tidak Sehat':        { type: 'triangle',  params: [75, 150, 225] },
   'Sangat Tidak Sehat': { type: 'triangle',  params: [150, 250, 350] },
-  'Berbahaya':          { type: 'trapezoid', params: [275, 400, 500, 500] },
+  'Berbahaya':          { type: 'trapezoid', params: [300, 400, 500, 500] },
 }
 
 export function getStatusFromScore(score: number): IspuCategory {
