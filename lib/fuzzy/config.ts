@@ -7,11 +7,11 @@ export const FUZZY_VARIABLES = {
   pm25: {
     name: 'PM2.5',
     labels: {
-      'Baik':               { type: 'trapezoid', params: [0, 0, 13.5, 17.5] },
-      'Sedang':             { type: 'trapezoid', params: [13.5, 17.5, 50.4, 60.4] },
-      'Tidak Sehat':        { type: 'trapezoid', params: [50.4, 60.4, 140.4, 160.4] },
-      'Sangat Tidak Sehat': { type: 'trapezoid', params: [140.4, 160.4, 235.4, 265.4] },
-      'Berbahaya':          { type: 'trapezoid', params: [235.4, 265.4, 500.0, 500.0] },
+      'Baik':               { type: 'trapezoid', params: [0, 0, 14.0, 17.0] },
+      'Sedang':             { type: 'trapezoid', params: [14.0, 17.0, 49.9, 60.9] },
+      'Tidak Sehat':        { type: 'trapezoid', params: [49.9, 60.9, 135.4, 165.4] },
+      'Sangat Tidak Sehat': { type: 'trapezoid', params: [135.4, 165.4, 225.4, 275.4] },
+      'Berbahaya':          { type: 'trapezoid', params: [225.4, 275.4, 500.0, 500.0] },
     },
   },
   co: {
