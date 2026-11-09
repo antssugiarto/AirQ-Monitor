@@ -18,15 +18,14 @@ export interface DetailedMamdaniResult extends FuzzyResult {
   }>
 }
 
-/**
- * Evaluasi mutu udara: Sistem Inferensi Fuzzy Mamdani (Defuzzifikasi Weighted Average)
- * Terkalibrasi dengan Peraturan Menteri LHK No. 14 Tahun 2020
- */
+
+ // Evaluasi mutu udara: Sistem Inferensi Fuzzy Mamdani (Defuzzifikasi Weighted Average)
+ // Terkalibrasi dengan Peraturan Menteri LHK No. 14 Tahun 2020
 export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
   const pm25 = Math.max(0, input.pm25)
   const co   = Math.max(0, input.co)
 
-  // 1. TAHAP FUZZIFIKASI
+  // Fuzzifikasi
   // Menghitung derajat keanggotaan (μ) nilai riil sensor ke kurva trapesium input
   const inputs: Record<string, Record<string, number>> = { pm25: {}, co: {} }
   for (const [varName, variable] of Object.entries(FUZZY_VARIABLES)) {
@@ -36,7 +35,7 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     }
   }
 
-  // 2. TAHAP EVALUASI ATURAN (INFERENSI MIN)
+  // Evaluasi Aturan (Inferensi MIN)
   // Mengevaluasi 25 aturan Mamdani. Operator AND dimodelkan dengan fungsi MIN
   const outputs: Record<IspuCategory, number> = {
     'Baik': 0,
@@ -56,7 +55,7 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
         alpha: Number(alpha.toFixed(4)),
         outputLabel: rule.outputLabel as IspuCategory,
       })
-      // 3. TAHAP AGREGASI (KOMBINASI MAX)
+      // Agrerasi (Kombinasi MAX)
       // Menggabungkan kekuatan antar-aturan untuk kategori output yang sama
       if (alpha > outputs[rule.outputLabel as IspuCategory]) {
         outputs[rule.outputLabel as IspuCategory] = alpha
@@ -64,7 +63,7 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     }
   }
 
-  // 4. TAHAP DEFUZZIFIKASI (WEIGHTED AVERAGE)
+  // Defuzzifikasi (Weighted Average)
   // Menghitung nilai tegas (crisp value) dengan rata-rata terbobot target resmi ISPU
   const ispuOfficial = calculateMasterISPU(pm25, co)
   const dominantPollutant = ispuOfficial.criticalPollutant
