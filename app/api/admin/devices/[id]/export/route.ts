@@ -57,7 +57,6 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Perangkat tidak ditemukan.' }, { status: 404 })
     }
 
-    const deviceName = device.name || device.id
     const locationName = (device.locations as any)?.name || 'Belum Dipasang'
 
     // Hitung total record sensor khusus untuk perangkat ini
@@ -107,7 +106,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       }
     })
 
-    const sanitizedDeviceName = deviceName.replace(/[^a-zA-Z0-9_-]/g, '_')
+    const sanitizedDeviceId = device.id.replace(/[^a-zA-Z0-9_-]/g, '_')
     const dateStr = new Date().toISOString().slice(0, 10)
 
     const headers = [
@@ -116,7 +115,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       'Lokasi',
       'PM25_ugm3',
       'CO_ugm3',
-      'Indeks_ISPU_Realtime',
+      'Skor_ISPU_Realtime',
       'Kategori_ISPU_Realtime',
     ]
 
@@ -143,7 +142,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
    <Alignment ss:Horizontal="Right" ss:Vertical="Center"/>
   </Style>
  </Styles>
- <Worksheet ss:Name="Dataset_${sanitizedDeviceName.slice(0, 20)}">
+ <Worksheet ss:Name="Dataset_${sanitizedDeviceId.slice(0, 20)}">
   <Table>
    <Column ss:Width="140"/>
    <Column ss:Width="120"/>
@@ -176,7 +175,7 @@ ${headers.map(h => `    <Cell ss:StyleID="Header"><Data ss:Type="String">${h}</D
       return new NextResponse(xml, {
         headers: {
           'Content-Type': 'application/vnd.ms-excel; charset=utf-8',
-          'Content-Disposition': `attachment; filename="Dataset_${sanitizedDeviceName}_${dateStr}.xls"`,
+          'Content-Disposition': `attachment; filename="Dataset_${sanitizedDeviceId}_${dateStr}.xls"`,
         },
       })
     }
@@ -200,7 +199,7 @@ ${headers.map(h => `    <Cell ss:StyleID="Header"><Data ss:Type="String">${h}</D
     return new NextResponse(csvContent, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="Dataset_${sanitizedDeviceName}_${dateStr}.csv"`,
+        'Content-Disposition': `attachment; filename="Dataset_${sanitizedDeviceId}_${dateStr}.csv"`,
       },
     })
   } catch (error: any) {
