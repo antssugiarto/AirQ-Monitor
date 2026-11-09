@@ -33,7 +33,7 @@ fis = addOutput(fis, [0 500], 'Name', 'Skor_Kualitas_Udara');
 fis = addMF(fis, 'Skor_Kualitas_Udara', 'trapmf', [0 0 25 50], 'Name', 'Baik');
 fis = addMF(fis, 'Skor_Kualitas_Udara', 'trimf', [25 75 125], 'Name', 'Sedang');
 fis = addMF(fis, 'Skor_Kualitas_Udara', 'trimf', [75 150 225], 'Name', 'Tidak_Sehat');
-fis = addMF(fis, 'Skor_Kualitas_Udara', 'trimf', [175 250 325], 'Name', 'Sangat_Tidak_Sehat');
+fis = addMF(fis, 'Skor_Kualitas_Udara', 'trimf', [150 250 350], 'Name', 'Sangat_Tidak_Sehat');
 fis = addMF(fis, 'Skor_Kualitas_Udara', 'trapmf', [275 400 500 500], 'Name', 'Berbahaya');
 
 % 5. 25 Matriks Aturan (Mamdani MAX Severity)

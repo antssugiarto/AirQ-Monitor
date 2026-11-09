@@ -31,7 +31,7 @@ export const FUZZY_OUTPUT_MF: Record<IspuCategory, MembershipFunction> = {
   'Baik':               { type: 'trapezoid', params: [0, 0, 25, 50] },
   'Sedang':             { type: 'triangle',  params: [25, 75, 125] },
   'Tidak Sehat':        { type: 'triangle',  params: [75, 150, 225] },
-  'Sangat Tidak Sehat': { type: 'triangle',  params: [175, 250, 325] },
+  'Sangat Tidak Sehat': { type: 'triangle',  params: [150, 250, 350] },
   'Berbahaya':          { type: 'trapezoid', params: [275, 400, 500, 500] },
 }
 
