@@ -64,10 +64,9 @@ export function calculateParameterISPU(
   const xa = parameter === 'pm25' ? match.pm25_xa : match.co_xa
   const { ib, ia, category, colorName, colorHex } = match
 
-  // Rumus Persamaan (1)
+  // Rumus Persamaan (1) dengan pembatasan skala resmi ISPU [0, 500]
   const ispuRaw = ((ia - ib) / (xa - xb)) * (xx - xb) + ib
-  // Dibulatkan sesuai contoh Lampiran I Hal. 12 (mis. 69.92 -> 70)
-  const ispu = Math.round(ispuRaw)
+  const ispu = Math.min(500, Math.max(0, Math.round(ispuRaw)))
 
   return {
     parameter,

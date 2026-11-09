@@ -64,14 +64,14 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
   const ispuOfficial = calculateMasterISPU(pm25, co)
   const centroidScore = defuzzify(outputs)
   const dominantPollutant = ispuOfficial.criticalPollutant
-  const masterISPU = ispuOfficial.masterIspu
+  const masterISPU = Math.min(500, Math.max(0, ispuOfficial.masterIspu))
 
   const targetPerCat: Record<IspuCategory, number> = {
     'Baik':               Math.min(50, masterISPU),
     'Sedang':             Math.max(51, Math.min(100, masterISPU)),
     'Tidak Sehat':        Math.max(101, Math.min(200, masterISPU)),
     'Sangat Tidak Sehat': Math.max(201, Math.min(300, masterISPU)),
-    'Berbahaya':          Math.max(301, masterISPU),
+    'Berbahaya':          Math.min(500, Math.max(301, masterISPU)),
   }
 
   let weightedNumerator = 0
@@ -81,7 +81,8 @@ export function evaluateMamdani(input: MamdaniInput): DetailedMamdaniResult {
     totalAlpha += rule.alpha
   }
 
-  const score = totalAlpha === 0 ? masterISPU : Number((weightedNumerator / totalAlpha).toFixed(1))
+  const rawScore = totalAlpha === 0 ? masterISPU : Number((weightedNumerator / totalAlpha).toFixed(1))
+  const score = Math.min(500, Math.max(0, rawScore))
   const status = getStatusFromScore(score)
 
   return {
