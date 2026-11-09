@@ -17,38 +17,17 @@ export interface DetailedMamdaniResult extends FuzzyResult {
   }>
 }
 
-const SEVERITY_LEVEL: Record<IspuCategory, number> = {
-  'Baik': 1,
-  'Sedang': 2,
-  'Tidak Sehat': 3,
-  'Sangat Tidak Sehat': 4,
-  'Berbahaya': 5,
-}
-
-// Menentukan polutan kritis murni dari tingkat keparahan variabel fuzzy
+// Menentukan polutan kritis berdasarkan parameter dengan skor fuzzy individual tertinggi
 function determineDominantPollutant(
   pm25: number,
   co: number,
   inputs: Record<string, Record<string, number>>
 ): 'PM2.5' | 'CO' {
-  let maxPmSev = 1
-  for (const [label, deg] of Object.entries(inputs.pm25)) {
-    if (deg > 0 && SEVERITY_LEVEL[label as IspuCategory] > maxPmSev) {
-      maxPmSev = SEVERITY_LEVEL[label as IspuCategory]
-    }
-  }
+  const pmScore = defuzzifyCentroid(inputs.pm25 as Record<IspuCategory, number>)
+  const coScore = defuzzifyCentroid(inputs.co as Record<IspuCategory, number>)
 
-  let maxCoSev = 1
-  for (const [label, deg] of Object.entries(inputs.co)) {
-    if (deg > 0 && SEVERITY_LEVEL[label as IspuCategory] > maxCoSev) {
-      maxCoSev = SEVERITY_LEVEL[label as IspuCategory]
-    }
-  }
-
-  if (maxPmSev > maxCoSev) return 'PM2.5'
-  if (maxCoSev > maxPmSev) return 'CO'
-
-  // Jika tingkat keparahan sama, bandingkan rasio relatif terhadap batas atas semesta
+  if (pmScore > coScore) return 'PM2.5'
+  if (coScore > pmScore) return 'CO'
   return (pm25 / 500) >= (co / 45000) ? 'PM2.5' : 'CO'
 }
 
