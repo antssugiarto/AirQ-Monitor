@@ -1,7 +1,6 @@
 % =========================================================================
-% SCRIPT PEMBUATAN & PENGUJIAN FUZZY MAMDANI KUALITAS UDARA
+% Pembuatan & Pengujian Fuzzy Mamdani Kualitas Udara
 % Terkalibrasi dengan Permen LHK No. 14 Tahun 2020
-% Menggunakan partisi kontinu tumpang-tindih untuk defuzzifikasi halus
 % =========================================================================
 
 % 1. Inisialisasi Mamdani FIS

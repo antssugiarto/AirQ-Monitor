@@ -2,8 +2,6 @@ import { FuzzyVariable, MembershipFunction } from './types'
 import { IspuCategory } from '@/types'
 
 // Variabel input fuzzy berbasis standar Permen LHK No. 14 Tahun 2020
-// Menggunakan partisi fuzzy kontinu yang tumpang-tindih (overlapping)
-// agar defuzzifikasi centroid responsif dan tidak menghasilkan nilai statis/pukul rata
 export const FUZZY_VARIABLES = {
   pm25: {
     name: 'PM2.5',

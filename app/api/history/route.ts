@@ -125,7 +125,7 @@ export async function GET(request: Request) {
       buckets[bucket].sumCo += Number(r.co) || 0
     }
 
-    const aggregated = Object.entries(buckets).map(([_, b]) => {
+    const aggregated = Object.values(buckets).map((b) => {
       const avgPm = Number((b.sumPm / b.count).toFixed(2))
       const avgCo = Number((b.sumCo / b.count).toFixed(2))
       const fuzzy = evaluateAirQuality(avgPm, avgCo)

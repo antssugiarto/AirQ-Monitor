@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AirQ Monitor
 
-## Getting Started
+Sistem Pemantauan Kualitas Udara Berbasis IoT dan Logika Fuzzy Mamdani (Terkalibrasi Permen LHK No. 14 Tahun 2020).
 
-First, run the development server:
+## Fitur Utama
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Pemantauan Waktu Nyata**: Pembacaan sensor PM2.5 dan CO dari mikrokontroler IoT secara langsung via WebSocket realtime.
+- **Inferensi Fuzzy Mamdani Murni**: Evaluasi mutu udara menggunakan fungsi keanggotaan trapesium dan segitiga dengan metode defuzzifikasi *Centroid* (Center of Area).
+- **Mode Waktu Nyata & Regulasi 24 Jam**: Visualisasi fleksibel untuk pemantauan instan maupun kepatuhan regulasi lingkungan hidup.
+- **Peta Interaktif**: Sebaran stasiun pemantau kualitas udara berbasis Leaflet.
+- **Rekomendasi Perlindungan Adaptif**: Panduan mitigasi kesehatan terstruktur berbasis profil sasaran (Umum, Anak-Anak, Lansia, Ibu Hamil, dan Penderita Asma).
+- **Notifikasi Multi-Saluran**: Web Push Notification, Email SMTP, dan Telegram Bot saat terjadi anomali atau udara memburuk.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Teknologi
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Frontend / Fullstack**: Next.js 16 (App Router & Turbopack), TypeScript, Tailwind CSS, ECharts.
+- **Backend / Database**: Supabase (PostgreSQL, Realtime, Row Level Security, Auth).
+- **Simulasi Fuzzy**: MATLAB Fuzzy Logic Toolbox (`buat_fuzzy.m` & `kualitas_udara.fis`).
+- **Hardware Firmware**: ESP8266 C++ (`hardware/Final_3_P1/Final_3_P1.ino`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Menjalankan Proyek
 
-## Learn More
+1. **Instalasi Dependensi**:
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. **Pengaturan Lingkungan**:
+   Salin `.env.example` menjadi `.env.local` dan isi kredensial Supabase serta layanan notifikasi.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. **Menjalankan Server Pengembangan**:
+   ```bash
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+4. **Kompilasi Produksi**:
+   ```bash
+   npm run build
+   ```

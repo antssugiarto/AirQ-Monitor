@@ -29,7 +29,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
   const pm25Str = data?.sensor_readings?.pm25 != null ? Number(data.sensor_readings.pm25).toFixed(1) : '--'
   const coStr = data?.sensor_readings?.co != null ? Number(data.sensor_readings.co).toFixed(1) : '--'
 
-  // State transisi halus untuk Nilai & Status ISPU
+  // State transisi halus untuk skor & status kualitas udara
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatus)
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)

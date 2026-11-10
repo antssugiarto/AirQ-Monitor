@@ -6,7 +6,6 @@ export type FuzzyVariable = {
 export type MembershipFunction =
   | { type: 'triangle';  params: [number, number, number] }
   | { type: 'trapezoid'; params: [number, number, number, number] }
-  | { type: 'singleton'; params: [number] }
 
 export type FuzzyRule = {
   id: string

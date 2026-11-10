@@ -21,7 +21,6 @@ export function getMembershipDegree(x: number, mf: MembershipFunction): number {
   switch (mf.type) {
     case 'triangle':  return calculateTriangle(x, mf.params)
     case 'trapezoid': return calculateTrapezoid(x, mf.params)
-    case 'singleton': return x === mf.params[0] ? 1 : 0
     default:          return 0
   }
 }
