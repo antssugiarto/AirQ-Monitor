@@ -1,6 +1,6 @@
 import { Device, DeviceStatus } from '@/types'
 
-export const DEVICE_OFFLINE_THRESHOLD_MS = 45 * 1000
+export const DEVICE_OFFLINE_THRESHOLD_MS = 30 * 1000
 
 export function isDeviceOnline(device?: Device | null, latestReadingTime?: string | null): boolean {
   if (!device) return false
