@@ -552,8 +552,8 @@ export default function SimulatorPage() {
                   <Slider
                     value={[pm25SensorOn ? pm25 : 0]}
                     min={0}
-                    max={300}
-                    step={0.1}
+                    max={2000}
+                    step={0.5}
                     disabled={!deviceOn || !pm25SensorOn}
                     onValueChange={(val: number | readonly number[]) => setPm25(Array.isArray(val) ? val[0] : val)}
                   />
@@ -571,8 +571,8 @@ export default function SimulatorPage() {
                   <Slider
                     value={[coSensorOn ? co : 0]}
                     min={0}
-                    max={45000}
-                    step={10}
+                    max={200000}
+                    step={50}
                     disabled={!deviceOn || !coSensorOn}
                     onValueChange={(val: number | readonly number[]) => setCo(Array.isArray(val) ? val[0] : val)}
                   />
