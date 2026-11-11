@@ -461,7 +461,7 @@ export default function RekomendasiMitigasiClient({
 
   const hasCachedRecs = !!activeAiData?.recommendations
 
-  const canFetchAi = !isAbnormal && (
+  const canFetchAi = (
     ispuMode === 'realtime'
       ? (!!activeDeviceId && normalStatus !== 'Mengumpulkan data')
       : ((!!activeData?.id || !!activeDeviceId) && normalStatus !== 'Mengumpulkan data')
@@ -485,8 +485,10 @@ export default function RekomendasiMitigasiClient({
       params.set('deviceId', activeDeviceId!)
       params.set('status', status)
       params.set('score', String(Math.round(activeFuzzyScore ?? 0)))
-      if (sensorReadings?.pm25 != null) params.set('pm25', String(sensorReadings.pm25))
-      if (sensorReadings?.co != null) params.set('co', String(sensorReadings.co))
+      const pm25Val = (isReadingValid && !lastValidIsNewer) ? sensorReadings?.pm25 : (currentLastValid?.pm25 ?? sensorReadings?.pm25)
+      const coVal = (isReadingValid && !lastValidIsNewer) ? sensorReadings?.co : (currentLastValid?.co ?? sensorReadings?.co)
+      if (pm25Val != null) params.set('pm25', String(pm25Val))
+      if (coVal != null) params.set('co', String(coVal))
     } else {
       if (activeData?.id && !activeData.id.startsWith('device-')) params.set('resultId', activeData.id)
       if (activeDeviceId) params.set('deviceId', activeDeviceId)

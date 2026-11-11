@@ -109,10 +109,10 @@ export const ACTIVITY_RECOMMENDATIONS: RecommendationMapping = {
   },
   'Sedang': {
     general:  ['Kualitas udara masih dapat diterima.', 'Aman untuk beraktivitas di luar ruangan bagi sebagian besar orang.', 'Namun, kurangi aktivitas berat jika Anda mulai merasa tidak nyaman.'],
-    children: ['Anak-anak masih bisa bermain di luar ruangan dengan aman.', 'Batasi waktu bermain jika anak memiliki sensitivitas berlebih.'],
-    elderly:  ['Lansia dapat beraktivitas normal.', 'Namun jika merasa lelah, segera istirahat di dalam ruangan.'],
-    pregnant: ['Aman untuk aktivitas normal.', 'Namun hindari tempat-tempat dengan lalu lintas padat secara langsung.'],
-    asthma:   ['Orang dengan asma atau sensitif terhadap polusi sebaiknya mulai berhati-hati.', 'Pertimbangkan untuk membatasi aktivitas fisik berat di luar ruangan.']
+    children: ['Anak-anak masih bisa bermain di luar ruangan dengan aman.', 'Batasi waktu bermain jika anak memiliki sensitivitas berlebih.', 'Pastikan anak mencukupi kebutuhan minum air putih setelah beraktivitas fisik.'],
+    elderly:  ['Lansia dapat beraktivitas normal dan jalan santai di luar.', 'Hindari rute dengan lalu lintas kendaraan yang sangat padat.', 'Namun jika merasa lelah, segera istirahat di dalam ruangan.'],
+    pregnant: ['Aman untuk aktivitas normal dan jalan santai.', 'Hindari tempat-tempat dengan lalu lintas padat secara langsung.', 'Jaga hidrasi cairan tubuh secara teratur saat beraktivitas.'],
+    asthma:   ['Orang dengan asma atau sensitif terhadap polusi sebaiknya mulai berhati-hati.', 'Pertimbangkan untuk membatasi aktivitas fisik berat di luar ruangan.', 'Pastikan obat-obatan pernapasan atau inhaler mudah dijangkau.']
   },
   'Tidak Sehat': {
     general:  ['Kualitas udara memburuk.', 'Kurangi aktivitas fisik terlalu lama atau terlalu berat di luar ruangan.', 'Gunakan masker saat bepergian ke luar.'],
@@ -130,9 +130,9 @@ export const ACTIVITY_RECOMMENDATIONS: RecommendationMapping = {
   },
   'Berbahaya': {
     general:  ['Kualitas udara sangat berbahaya bagi semua orang.', 'Tetap di dalam ruangan dengan pintu dan jendela tertutup rapat.', 'Gunakan masker N95 meskipun hanya sebentar di luar.'],
-    children: ['Sangat berbahaya. Segala aktivitas harus di dalam ruangan.', 'Pastikan udara dalam rumah bebas dari asap dan debu tambahan.'],
-    elderly:  ['Kondisi kritis. Lansia wajib tetap di rumah tertutup.', 'Hindari udara luar sepenuhnya.'],
-    pregnant: ['Kondisi udara sangat berisiko tinggi terhadap kehamilan.', 'Jangan keluar rumah sama sekali demi kesehatan.'],
+    children: ['Sangat berbahaya. Segala aktivitas harus di dalam ruangan.', 'Pastikan udara dalam rumah bebas dari asap dan debu tambahan.', 'Tutup celah ventilasi dan nyalakan pembersih udara dengan filter HEPA.'],
+    elderly:  ['Kondisi kritis. Lansia wajib tetap di rumah tertutup.', 'Hindari udara luar sepenuhnya.', 'Segera hubungi tenaga medis bila mengalami sesak napas berat.'],
+    pregnant: ['Kondisi udara sangat berisiko tinggi terhadap kehamilan.', 'Jangan keluar rumah sama sekali demi kesehatan.', 'Pastikan berada di ruangan berpenyaring udara dan pantau kesehatan secara intensif.'],
     asthma:   ['Risiko serangan asma sangat ekstrem.', 'Gunakan filter udara secara maksimal di dalam rumah.', 'Siapkan penanganan darurat pernapasan.']
   }
 }

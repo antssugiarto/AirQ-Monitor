@@ -352,7 +352,7 @@ export default function WeatherHero({
         : !!(aiDataCache[conditionKey] || (device?.id && (aiDataCache[`rt_${device.id}_${activeStatus}`] || initialAiData?.[`rt_${device.id}_${activeStatus}`]))))
     : (!!regulatoryAiRecs || !!aiDataCache[conditionKey])
 
-  const canFetchAi = !isAbnormal && (
+  const canFetchAi = (
     ispuMode === 'realtime'
       ? (!!effectiveData?.device_id && activeStatus !== 'Mengumpulkan data')
       : (!!effectiveData?.id && effectiveData.status !== 'Mengumpulkan data')
@@ -376,8 +376,10 @@ export default function WeatherHero({
       params.set('deviceId', effectiveData!.device_id!)
       params.set('status', activeStatus)
       params.set('score', String(Math.round(activeFuzzyScore ?? 0)))
-      if (sensorReadings?.pm25 != null) params.set('pm25', String(sensorReadings.pm25))
-      if (sensorReadings?.co != null) params.set('co', String(sensorReadings.co))
+      const pm25Val = (isReadingValid && !lastValidIsNewer) ? sensorReadings?.pm25 : (currentLastValid?.pm25 ?? sensorReadings?.pm25)
+      const coVal = (isReadingValid && !lastValidIsNewer) ? sensorReadings?.co : (currentLastValid?.co ?? sensorReadings?.co)
+      if (pm25Val != null) params.set('pm25', String(pm25Val))
+      if (coVal != null) params.set('co', String(coVal))
     } else {
       if (effectiveData?.id) params.set('resultId', effectiveData.id)
       params.set('deviceId', effectiveData!.device_id!)
