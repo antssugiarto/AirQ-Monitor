@@ -467,21 +467,19 @@ export default function WeatherHero({
   const currentStatusText = activeStatus
 
   const timestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || effectiveData?.created_at) : (effectiveData?.created_at || sensorReadings?.created_at))
-  const effectivePm25 = ispuMode === 'realtime'
-    ? (isReadingValid && !lastValidIsNewer
-        ? Number(sensorReadings.pm25)
-        : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
-    : (effectiveData?.sensor_readings?.pm25 != null ? Number(effectiveData.sensor_readings.pm25) : null)
+  const effectivePm25 = isReadingValid && !lastValidIsNewer
+    ? Number(sensorReadings.pm25)
+    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : (effectiveData?.sensor_readings?.pm25 != null ? Number(effectiveData.sensor_readings.pm25) : null)))
 
-  const effectiveCo = ispuMode === 'realtime'
-    ? (isReadingValid && !lastValidIsNewer
-        ? Number(sensorReadings.co)
-        : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
-    : (effectiveData?.sensor_readings?.co != null ? Number(effectiveData.sensor_readings.co) : null)
+  const effectiveCo = isReadingValid && !lastValidIsNewer
+    ? Number(sensorReadings.co)
+    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : (effectiveData?.sensor_readings?.co != null ? Number(effectiveData.sensor_readings.co) : null)))
 
-  const effectiveTimestamp = ispuMode === 'realtime'
-    ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
-    : (effectiveData?.created_at || timestamp || null)
+  const effectiveTimestamp = isAbnormal
+    ? (currentLastValid?.timestamp || device?.last_seen_at || timestamp || null)
+    : (ispuMode === 'realtime'
+        ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+        : (effectiveData?.created_at || timestamp || null))
 
   const formattedTime = formatWibTime(effectiveTimestamp)
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'

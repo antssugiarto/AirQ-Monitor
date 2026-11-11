@@ -356,9 +356,11 @@ export default function RekomendasiMitigasiClient({
     new Date(currentLastValid.timestamp).getTime() > new Date(timestamp).getTime()
   )
 
-  const effectiveTimestamp = ispuMode === 'realtime'
-    ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
-    : (activeData?.created_at || timestamp || null)
+  const effectiveTimestamp = isAbnormal
+    ? (currentLastValid?.timestamp || activeDevice?.last_seen_at || timestamp || null)
+    : (ispuMode === 'realtime'
+        ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
+        : (activeData?.created_at || timestamp || null))
   const formattedTime = formatWibTime(effectiveTimestamp)
 
   // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
@@ -487,17 +489,13 @@ export default function RekomendasiMitigasiClient({
 
   const currentScoreStr = status === 'Mengumpulkan data' ? '--' : activeFuzzyScore?.toFixed(0) || '--'
   // State transisi serempak untuk skor, status, dan polutan
-  const effectivePm25 = ispuMode === 'realtime'
-    ? (isReadingValid && !lastValidIsNewer
-        ? Number(sensorReadings.pm25)
-        : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : null)))
-    : (activeData?.sensor_readings?.pm25 != null ? Number(activeData.sensor_readings.pm25) : null)
+  const effectivePm25 = isReadingValid && !lastValidIsNewer
+    ? Number(sensorReadings.pm25)
+    : (currentLastValid?.pm25 ?? (hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : (activeData?.sensor_readings?.pm25 != null ? Number(activeData.sensor_readings.pm25) : null)))
 
-  const effectiveCo = ispuMode === 'realtime'
-    ? (isReadingValid && !lastValidIsNewer
-        ? Number(sensorReadings.co)
-        : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : null)))
-    : (activeData?.sensor_readings?.co != null ? Number(activeData.sensor_readings.co) : null)
+  const effectiveCo = isReadingValid && !lastValidIsNewer
+    ? Number(sensorReadings.co)
+    : (currentLastValid?.co ?? (hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : (activeData?.sensor_readings?.co != null ? Number(activeData.sensor_readings.co) : null)))
 
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
