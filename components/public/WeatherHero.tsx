@@ -235,11 +235,11 @@ export default function WeatherHero({
 
   const sensorReadings = effectiveData?.sensor_readings
   const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
-  const dataTimestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || effectiveData?.created_at) : (effectiveData?.created_at || sensorReadings?.created_at))
+  const sensorTimestamp = sensorReadings?.created_at || device?.last_seen_at || effectiveData?.created_at || null
 
   const deviceOperationalStatus = useMemo(() => {
-    return getDeviceOperationalStatus(device, sensorReadings?.created_at || dataTimestamp)
-  }, [device, sensorReadings?.created_at, dataTimestamp, tick])
+    return getDeviceOperationalStatus(device, sensorReadings?.created_at || sensorTimestamp)
+  }, [device, sensorReadings?.created_at, sensorTimestamp, tick])
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
@@ -287,7 +287,7 @@ export default function WeatherHero({
     const currentRefTime = lastValidMapRef.current[device.id]?.timestamp
       ? new Date(lastValidMapRef.current[device.id].timestamp!).getTime()
       : 0
-    const incomingTime = dataTimestamp ? new Date(dataTimestamp).getTime() : 0
+    const incomingTime = sensorTimestamp ? new Date(sensorTimestamp).getTime() : 0
 
     if (incomingTime >= currentRefTime) {
       lastValidMapRef.current[device.id] = {
@@ -295,7 +295,7 @@ export default function WeatherHero({
         status: currentFuzzy.status as AirQualityStatus,
         pm25: Number(sensorReadings.pm25),
         co: Number(sensorReadings.co),
-        timestamp: dataTimestamp || null,
+        timestamp: sensorTimestamp || null,
       }
     }
   } else if (device?.id && !lastValidMapRef.current[device.id] && effectiveData && effectiveData.fuzzy_score > 0 && effectiveData.status !== 'Mengumpulkan data') {
@@ -304,15 +304,15 @@ export default function WeatherHero({
       status: effectiveData.status,
       pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
       co: hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : 0,
-      timestamp: dataTimestamp || null,
+      timestamp: sensorTimestamp || null,
     }
   }
 
   const currentLastValid = device?.id ? lastValidMapRef.current[device.id] : null
   const lastValidIsNewer = !!(
     currentLastValid?.timestamp &&
-    dataTimestamp &&
-    new Date(currentLastValid.timestamp).getTime() > new Date(dataTimestamp).getTime()
+    sensorTimestamp &&
+    new Date(currentLastValid.timestamp).getTime() > new Date(sensorTimestamp).getTime()
   )
 
   const activeFuzzyScore = ispuMode === 'realtime'
@@ -533,28 +533,33 @@ export default function WeatherHero({
     setIsTransitioningIspu(false)
   }
 
-  // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah atau nilai terhitung berubah
+  // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah
   useEffect(() => {
     if (prevDeviceIdRef.current !== device?.id) return
     const isModeChanged = prevModeRef.current !== ispuMode
     prevModeRef.current = ispuMode
 
-    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
-    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
-    if (!isModeChanged && !isScoreChanged && !isPollutantChanged) return
+    if (isModeChanged) {
+      setIsTransitioningIspu(true)
+      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
 
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+      ispuTimerRef.current = setTimeout(() => {
+        setDisplayedScore(currentScoreStr)
+        setDisplayedStatus(currentStatusText)
+        setDisplayedPm25(pm25Formatted)
+        setDisplayedCo(coFormatted)
+        requestAnimationFrame(() => {
+          setIsTransitioningIspu(false)
+        })
+      }, 280)
+      return
+    }
 
-    ispuTimerRef.current = setTimeout(() => {
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(currentStatusText)
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
-      })
-    }, 280)
+    // Jika mode sama (misal ada live sensor update baru), update nilai seketika tanpa delay fade
+    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
+    if (displayedStatus !== currentStatusText) setDisplayedStatus(currentStatusText)
+    if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
+    if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
   }, [ispuMode, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
 
   useEffect(() => {

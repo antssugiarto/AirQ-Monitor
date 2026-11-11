@@ -286,11 +286,11 @@ export default function RekomendasiMitigasiClient({
 
   const sensorReadings = activeData?.sensor_readings
   const hasSensors = sensorReadings?.pm25 != null && sensorReadings?.co != null
-  const timestamp = (ispuMode === 'realtime' ? (sensorReadings?.created_at || activeData?.created_at) : (activeData?.created_at || sensorReadings?.created_at))
+  const sensorTimestamp = sensorReadings?.created_at || activeDevice?.last_seen_at || activeData?.created_at || null
 
   const deviceOperationalStatus = useMemo(() => {
-    return getDeviceOperationalStatus(activeDevice, sensorReadings?.created_at || timestamp)
-  }, [activeDevice, sensorReadings?.created_at, timestamp, tick])
+    return getDeviceOperationalStatus(activeDevice, sensorReadings?.created_at || sensorTimestamp)
+  }, [activeDevice, sensorReadings?.created_at, sensorTimestamp, tick])
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
@@ -334,7 +334,7 @@ export default function RekomendasiMitigasiClient({
     const currentRefTime = lastValidMapRef.current[activeDeviceId]?.timestamp
       ? new Date(lastValidMapRef.current[activeDeviceId].timestamp!).getTime()
       : 0
-    const incomingTime = timestamp ? new Date(timestamp).getTime() : 0
+    const incomingTime = sensorTimestamp ? new Date(sensorTimestamp).getTime() : 0
 
     if (incomingTime >= currentRefTime) {
       lastValidMapRef.current[activeDeviceId] = {
@@ -342,7 +342,7 @@ export default function RekomendasiMitigasiClient({
         status: currentFuzzy.status as AirQualityStatus,
         pm25: Number(sensorReadings.pm25),
         co: Number(sensorReadings.co),
-        timestamp: timestamp || null,
+        timestamp: sensorTimestamp || null,
       }
     }
   } else if (activeDeviceId && !lastValidMapRef.current[activeDeviceId] && activeData && activeData.fuzzy_score > 0 && activeData.status !== 'Mengumpulkan data') {
@@ -351,22 +351,22 @@ export default function RekomendasiMitigasiClient({
       status: activeData.status,
       pm25: hasSensors && Number(sensorReadings.pm25) > 0 ? Number(sensorReadings.pm25) : 0,
       co: hasSensors && Number(sensorReadings.co) > 0 ? Number(sensorReadings.co) : 0,
-      timestamp: timestamp || null,
+      timestamp: sensorTimestamp || null,
     }
   }
 
   const currentLastValid = activeDeviceId ? lastValidMapRef.current[activeDeviceId] : null
   const lastValidIsNewer = !!(
     currentLastValid?.timestamp &&
-    timestamp &&
-    new Date(currentLastValid.timestamp).getTime() > new Date(timestamp).getTime()
+    sensorTimestamp &&
+    new Date(currentLastValid.timestamp).getTime() > new Date(sensorTimestamp).getTime()
   )
 
   const effectiveTimestamp = isAbnormal
-    ? (currentLastValid?.timestamp || activeDevice?.last_seen_at || timestamp || null)
+    ? (currentLastValid?.timestamp || activeDevice?.last_seen_at || sensorTimestamp || null)
     : (ispuMode === 'realtime'
-        ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (timestamp || null))
-        : (activeData?.created_at || timestamp || null))
+        ? (((!isReadingValid || lastValidIsNewer) && currentLastValid?.timestamp) ? currentLastValid.timestamp : (sensorTimestamp || null))
+        : (activeData?.created_at || sensorTimestamp || null))
   const formattedTime = formatWibTime(effectiveTimestamp)
 
   // Pemisahan murni antara Mode Waktu Nyata dan Mode Regulasi
@@ -563,10 +563,12 @@ export default function RekomendasiMitigasiClient({
   const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
   const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(activeDeviceId)
+  const prevModeRef = useRef(ispuMode)
 
   // Sinkronkan state seketika saat prop device berubah (adjust state during render)
   if (prevDeviceIdRef.current !== activeDeviceId) {
     prevDeviceIdRef.current = activeDeviceId
+    prevModeRef.current = ispuMode
     setDisplayedScore(currentScoreStr)
     setDisplayedStatus(status)
     setDisplayedPm25(pm25Formatted)
@@ -574,24 +576,31 @@ export default function RekomendasiMitigasiClient({
   }
 
   useEffect(() => {
-    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== status
-    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
+    if (prevDeviceIdRef.current !== activeDeviceId) return
+    const isModeChanged = prevModeRef.current !== ispuMode
+    prevModeRef.current = ispuMode
 
-    if (!isScoreChanged && !isPollutantChanged) return
+    if (isModeChanged) {
+      setIsTransitioningMetrics(true)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
 
-    setIsTransitioningMetrics(true)
-    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+      metricsTimerRef.current = setTimeout(() => {
+        setDisplayedScore(currentScoreStr)
+        setDisplayedStatus(status)
+        setDisplayedPm25(pm25Formatted)
+        setDisplayedCo(coFormatted)
+        requestAnimationFrame(() => {
+          setIsTransitioningMetrics(false)
+        })
+      }, 180)
+      return
+    }
 
-    metricsTimerRef.current = setTimeout(() => {
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(status)
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      requestAnimationFrame(() => {
-        setIsTransitioningMetrics(false)
-      })
-    }, 180)
-  }, [currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
+    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
+    if (displayedStatus !== status) setDisplayedStatus(status)
+    if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
+    if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
+  }, [ispuMode, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, activeDeviceId])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
