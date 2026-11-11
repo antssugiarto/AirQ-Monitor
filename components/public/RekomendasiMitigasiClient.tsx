@@ -97,7 +97,7 @@ export default function RekomendasiMitigasiClient({
   }, [liveResults])
 
   const effectiveActiveDeviceId = useMemo(() => {
-    if (currentActiveId && latestDataMap.has(currentActiveId)) {
+    if (currentActiveId && liveDevices.some(d => d.id === currentActiveId)) {
       return currentActiveId
     }
     const devWithData = liveDevices.find(d => latestDataMap.has(d.id))
@@ -109,14 +109,14 @@ export default function RekomendasiMitigasiClient({
   }, [currentActiveId, latestDataMap, liveDevices, liveResults])
 
   useEffect(() => {
-    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== currentActiveId && (!currentActiveId || !latestDataMap.has(currentActiveId))) {
+    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== currentActiveId && !currentActiveId) {
       if (propsOnDeviceChange) {
         propsOnDeviceChange(effectiveActiveDeviceId)
       } else {
         setInternalActiveId(effectiveActiveDeviceId)
       }
     }
-  }, [effectiveActiveDeviceId, currentActiveId, latestDataMap, propsOnDeviceChange])
+  }, [effectiveActiveDeviceId, currentActiveId, propsOnDeviceChange])
 
   const activeDeviceId = effectiveActiveDeviceId || currentActiveId
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 })

@@ -41,8 +41,9 @@ export default async function HomePage() {
   const initialLastValidReadings = await loadLastValidReadings(supabase, deviceIds)
 
   // Sinkronkan pembacaan realtime terbaru ke recentResults untuk SSR
-  if (recentResults && initialLastValidReadings) {
-    for (const r of recentResults) {
+  const resultsList = [...(recentResults || [])]
+  if (initialLastValidReadings) {
+    for (const r of resultsList) {
       const latest = initialLastValidReadings[r.device_id]
       if (latest && latest.timestamp) {
         const currentReadingTime = r.sensor_readings?.created_at
@@ -66,14 +67,41 @@ export default async function HomePage() {
     }
   }
 
-  const initialAiData = await loadInitialAiData(supabase, recentResults, initialLastValidReadings)
+  // Pastikan seluruh perangkat terdaftar memiliki entri data awal
+  const existingDeviceIds = new Set(resultsList.map(r => r.device_id))
+  for (const dev of (devices || [])) {
+    if (!existingDeviceIds.has(dev.id)) {
+      const latest = initialLastValidReadings?.[dev.id]
+      const ts = latest?.timestamp || dev.last_seen_at || dev.created_at || new Date().toISOString()
+      resultsList.push({
+        id: `device-${dev.id}`,
+        reading_id: `sr-${dev.id}`,
+        device_id: dev.id,
+        fuzzy_score: latest?.fuzzyScore ?? 0,
+        status: latest?.status ?? 'Menunggu data',
+        dominant_pollutant: null,
+        created_at: ts,
+        sensor_readings: latest ? {
+          id: `sr-${dev.id}`,
+          device_id: dev.id,
+          pm25: latest.pm25,
+          co: latest.co,
+          created_at: ts,
+          recorded_at: ts,
+        } as any : null,
+      } as any)
+      existingDeviceIds.add(dev.id)
+    }
+  }
+
+  const initialAiData = await loadInitialAiData(supabase, resultsList, initialLastValidReadings)
 
   return (
     <PublicAppSlider
       initialView="home"
       locations={locations || []}
       devices={devices || []}
-      recentResults={recentResults || []}
+      recentResults={resultsList}
       initialAiData={initialAiData}
       initialProfile={initialProfile}
       initialPushSubscribed={initialPushSubscribed}

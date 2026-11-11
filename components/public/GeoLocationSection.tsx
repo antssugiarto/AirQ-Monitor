@@ -12,7 +12,7 @@ interface Props {
   onNearestFound: (deviceId: string) => void
 }
 
-const RADIUS_LIMIT_KM = 5.0
+const RADIUS_LIMIT_KM = 30.0
 
 type GeoStatus = 'idle' | 'loading' | 'success' | 'error' | 'no-sensor'
 
@@ -45,13 +45,13 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
   }, [])
 
   const findNearest = useCallback((lat: number, lon: number) => {
-    const activeLocIds = new Set(
-      devices.filter(d => d.is_active && latestData.has(d.id)).map(d => d.location_id)
+    const validLocIds = new Set(
+      devices.filter(d => d.location_id).map(d => d.location_id)
     )
     let closest: Location | null = null
     let minDist = Infinity
     locations.forEach(loc => {
-      if (loc.latitude && loc.longitude && activeLocIds.has(loc.id)) {
+      if (loc.latitude && loc.longitude && validLocIds.has(loc.id)) {
         const d = calculateDistance(lat, lon, loc.latitude, loc.longitude)
         if (d < minDist) { minDist = d; closest = loc }
       }
@@ -63,7 +63,7 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
     } else {
       updateStatus('no-sensor')
     }
-  }, [devices, latestData, locations, onNearestFound, updateStatus])
+  }, [devices, locations, onNearestFound, updateStatus])
 
   const requestLocation = useCallback(() => {
     updateStatus('loading')

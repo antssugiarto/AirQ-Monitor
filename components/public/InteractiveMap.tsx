@@ -84,13 +84,11 @@ export default function InteractiveMap({ locations, devices, latestData, onMarke
           if (isNaN(lat) || isNaN(lng)) return null;
           
           const data = latestData.get(device.id);
-          if (!data) return null;
-
           const rtFuzzy = realtimeFuzzyMap.get(device.id)
-          const displayStatus = ispuMode === 'realtime' && rtFuzzy ? rtFuzzy.status : data.status
-          const displayScore = ispuMode === 'realtime' && rtFuzzy ? rtFuzzy.score : (data.fuzzy_score || 0)
+          const displayStatus = ispuMode === 'realtime' && rtFuzzy ? rtFuzzy.status : (data?.status || 'Nonaktif')
+          const displayScore = ispuMode === 'realtime' && rtFuzzy ? rtFuzzy.score : (data?.fuzzy_score || 0)
 
-          const color = getStatusColorHex(displayStatus);
+          const color = data ? getStatusColorHex(displayStatus) : '#94A3B8'
           const isSelected = activeDeviceId === device.id;
 
           const baseRadius = 18;

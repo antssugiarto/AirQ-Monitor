@@ -105,9 +105,9 @@ export default function PublicAppSlider({
     return firstWithData?.id ?? (devices[0]?.id ?? null)
   })
 
-  // Penentuan ID perangkat aktif yang diprioritaskan jika ada data baru masuk
+  // Penentuan ID perangkat aktif tanpa membatalkan pilihan pengguna
   const effectiveActiveDeviceId = useMemo(() => {
-    if (activeDeviceId && latestDataMap.has(activeDeviceId)) {
+    if (activeDeviceId && liveDevices.some(d => d.id === activeDeviceId)) {
       return activeDeviceId
     }
     const devWithData = liveDevices.find(d => latestDataMap.has(d.id))
@@ -119,10 +119,10 @@ export default function PublicAppSlider({
   }, [activeDeviceId, latestDataMap, liveDevices, liveResults])
 
   useEffect(() => {
-    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== activeDeviceId && (!activeDeviceId || !latestDataMap.has(activeDeviceId))) {
+    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== activeDeviceId && !activeDeviceId) {
       setActiveDeviceId(effectiveActiveDeviceId)
     }
-  }, [effectiveActiveDeviceId, activeDeviceId, latestDataMap])
+  }, [effectiveActiveDeviceId, activeDeviceId])
 
   // Pembaruan data pembacaan sensor dan hasil kalkulasi ISPU
   const applySensorUpdate = useCallback((

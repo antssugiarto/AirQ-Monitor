@@ -112,7 +112,7 @@ export default function DashboardClient({
   }, [liveResults])
 
   const effectiveActiveDeviceId = useMemo(() => {
-    if (activeDeviceId && latestPerDevice.has(activeDeviceId)) {
+    if (activeDeviceId && liveDevices.some(d => d.id === activeDeviceId)) {
       return activeDeviceId
     }
     const devWithData = liveDevices.find(d => latestPerDevice.has(d.id))
@@ -124,14 +124,14 @@ export default function DashboardClient({
   }, [activeDeviceId, latestPerDevice, liveDevices, liveResults])
 
   useEffect(() => {
-    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== activeDeviceId && (!activeDeviceId || !latestPerDevice.has(activeDeviceId))) {
+    if (effectiveActiveDeviceId && effectiveActiveDeviceId !== activeDeviceId && !activeDeviceId) {
       if (propsOnDeviceChange) {
         propsOnDeviceChange(effectiveActiveDeviceId)
       } else {
         setInternalActiveId(effectiveActiveDeviceId)
       }
     }
-  }, [effectiveActiveDeviceId, activeDeviceId, latestPerDevice, propsOnDeviceChange])
+  }, [effectiveActiveDeviceId, activeDeviceId, propsOnDeviceChange])
 
   const mainDeviceId = effectiveActiveDeviceId || activeDeviceId
 
