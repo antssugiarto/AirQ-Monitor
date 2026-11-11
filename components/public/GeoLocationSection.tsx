@@ -87,7 +87,7 @@ export default function GeoLocationSection({
     })
 
     const elapsed = Date.now() - startTime
-    const minDelay = isInitial ? 0 : 250
+    const minDelay = isInitial ? 0 : 350
     const delay = Math.max(0, minDelay - elapsed)
 
     if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
@@ -132,16 +132,49 @@ export default function GeoLocationSection({
       transitionTo({ status: 'loading', sensor: null })
     }
 
+    let fallbackTimer: NodeJS.Timeout | null = null
+
+    // Fallback cepat dari cache jika respons GPS browser/OS melebihi 350ms
+    if (!isInitial) {
+      fallbackTimer = setTimeout(() => {
+        if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
+        const cachedLat = localStorage.getItem('airq-user-lat')
+        const cachedLon = localStorage.getItem('airq-user-lon')
+        if (cachedLat && cachedLon) {
+          const lat = parseFloat(cachedLat)
+          const lon = parseFloat(cachedLon)
+          if (!isNaN(lat) && !isNaN(lon)) {
+            findNearest(lat, lon, false, startTime)
+          }
+        }
+      }, 350)
+    }
+
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords: { latitude: lat, longitude: lon } }) => {
+          if (fallbackTimer) clearTimeout(fallbackTimer)
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
           findNearest(lat, lon, isInitial, startTime)
         },
         () => {
+          if (fallbackTimer) clearTimeout(fallbackTimer)
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
+
+          // Coba koordinat tersimpan sebelum menganggap lokasi tidak dapat diakses
+          const cachedLat = localStorage.getItem('airq-user-lat')
+          const cachedLon = localStorage.getItem('airq-user-lon')
+          if (cachedLat && cachedLon) {
+            const lat = parseFloat(cachedLat)
+            const lon = parseFloat(cachedLon)
+            if (!isNaN(lat) && !isNaN(lon)) {
+              findNearest(lat, lon, isInitial, startTime)
+              return
+            }
+          }
+
           const elapsed = Date.now() - startTime
-          const minDelay = isInitial ? 0 : 250
+          const minDelay = isInitial ? 0 : 350
           const delay = Math.max(0, minDelay - elapsed)
 
           if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
@@ -150,9 +183,10 @@ export default function GeoLocationSection({
             transitionTo({ status: 'error', sensor: null })
           }, delay)
         },
-        { timeout: 8000, maximumAge: 10000 }
+        { enableHighAccuracy: false, timeout: 2500, maximumAge: 300000 }
       )
     } catch {
+      if (fallbackTimer) clearTimeout(fallbackTimer)
       if (isMountedRef.current && currentReqId === requestIdRef.current) {
         transitionTo({ status: 'error', sensor: null })
       }

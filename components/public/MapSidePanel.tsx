@@ -38,19 +38,16 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
   const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
 
-  useEffect(() => {
-    // Saat perangkat berganti, sinkronkan semua nilai seketika tanpa transisi terpisah
-    if (prevDeviceIdRef.current !== device?.id) {
-      prevDeviceIdRef.current = device?.id
-      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(currentStatus)
-      setDisplayedPm25(pm25Str)
-      setDisplayedCo(coStr)
-      setIsTransitioningMetrics(false)
-      return
-    }
+  // Sinkronkan state seketika saat prop device berubah (adjust state during render)
+  if (prevDeviceIdRef.current !== device?.id) {
+    prevDeviceIdRef.current = device?.id
+    setDisplayedScore(currentScoreStr)
+    setDisplayedStatus(currentStatus)
+    setDisplayedPm25(pm25Str)
+    setDisplayedCo(coStr)
+  }
 
+  useEffect(() => {
     const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatus
     const isPollutantChanged = displayedPm25 !== pm25Str || displayedCo !== coStr
 
@@ -68,7 +65,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [device?.id, currentScoreStr, currentStatus, displayedScore, displayedStatus, pm25Str, coStr, displayedPm25, displayedCo])
+  }, [currentScoreStr, currentStatus, displayedScore, displayedStatus, pm25Str, coStr, displayedPm25, displayedCo])
 
   useEffect(() => {
     return () => {
@@ -100,13 +97,13 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         </button>
       </div>
 
-      <div className="p-4 flex flex-col gap-4">
+      <div className={`p-4 flex flex-col gap-4 transition-all duration-200 ease-out ${
+        isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+      }`}>
 
         <div className="flex flex-col">
           <p className="font-mono text-[10px] tracking-[0.15em] text-[#A09890] uppercase mb-0.5">SKOR</p>
-          <div className={`flex items-end justify-between transition-all duration-200 ease-out ${
-            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-          }`}>
+          <div className="flex items-end justify-between">
             <span
               className="font-mono font-bold text-[52px] leading-none tracking-tighter transition-colors duration-300"
               style={{ color: colorHex }}
@@ -129,9 +126,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
           ].map(p => (
             <div key={p.label} className="flex flex-col pt-2">
               <span className="font-mono text-[9px] tracking-[0.12em] text-[#A09890] uppercase">{p.label}</span>
-              <span className={`font-mono text-[14px] font-semibold text-[#1A1816] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-              }`}>
+              <span className="font-mono text-[14px] font-semibold text-[#1A1816] leading-tight mt-0.5">
                 {p.value}
               </span>
               <span className="font-mono text-[9px] text-[#A09890]">{p.unit}</span>

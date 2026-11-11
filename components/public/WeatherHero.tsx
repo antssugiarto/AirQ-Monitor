@@ -497,19 +497,16 @@ export default function WeatherHero({
   const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
 
-  useEffect(() => {
-    // Saat perangkat berganti, sinkronkan semua nilai seketika agar berganti bersamaan
-    if (prevDeviceIdRef.current !== device?.id) {
-      prevDeviceIdRef.current = device?.id
-      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(currentStatusText)
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      setIsTransitioningMetrics(false)
-      return
-    }
+  // Sinkronkan state seketika saat prop device berubah (adjust state during render)
+  if (prevDeviceIdRef.current !== device?.id) {
+    prevDeviceIdRef.current = device?.id
+    setDisplayedScore(currentScoreStr)
+    setDisplayedStatus(currentStatusText)
+    setDisplayedPm25(pm25Formatted)
+    setDisplayedCo(coFormatted)
+  }
 
+  useEffect(() => {
     const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
     const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
@@ -527,7 +524,7 @@ export default function WeatherHero({
         setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [device?.id, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
+  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
@@ -583,11 +580,13 @@ export default function WeatherHero({
               </h1>
             </div>
 
-            <div className="animate-count-up" style={{ animationDelay: '160ms' }}>
+            <div className="animate-fade-up" style={{ animationDelay: '160ms' }}>
 
               {/* Status perangkat & waktu di atas ISPU */}
               {(isAbnormal || formattedTime) && (
-                <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap">
+                <div className={`flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] lg:text-[12px] tracking-[0.1em] text-[#8C8C8C] font-normal uppercase mb-2 sm:mb-2.5 flex-wrap transition-all duration-200 ease-out ${
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                }`}>
                   {isAbnormal ? (
                     <>
                       <span>{deviceOperationalStatus === 'Bermasalah' ? 'PERANGKAT BERMASALAH' : 'PERANGKAT NONAKTIF'}</span>
@@ -602,7 +601,7 @@ export default function WeatherHero({
 
               {/* Tampilan mobile: ISPU dan parameter polutan berdampingan */}
               <div className={`flex items-start justify-between gap-4 md:hidden transition-all duration-200 ease-out ${
-                isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>
                 <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
                   <div className="flex flex-col gap-2 sm:gap-3">
@@ -613,9 +612,7 @@ export default function WeatherHero({
                     </div>
                     <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                   </div>
-                  <div className={`transition-all duration-200 ease-out ${
-                    isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-                  }`}>
+                  <div>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(56px, 18vw, 90px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.03em' }}
@@ -645,9 +642,7 @@ export default function WeatherHero({
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">
                             {p.label}
                           </span>
-                          <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-                          }`}>
+                          <span className="font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
                             {p.value}
                           </span>
                           <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">
@@ -660,9 +655,9 @@ export default function WeatherHero({
                 </div>
               </div>
 
-              {/* Tampilan desktop: ISPU vertikal */}
-              <div className={`hidden md:flex flex-col gap-2.5 sm:gap-3 md:gap-3.5 transition-all duration-200 ease-out ${
-                isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+              {/* Tampilan desktop: ISPU & Parameter Polutan berdampingan dalam satu container transisi terpadu */}
+              <div className={`hidden md:flex flex-col gap-4 lg:gap-5 transition-all duration-200 ease-out ${
+                isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>
                 {/* Header ISPU + Mode Switcher */}
                 <div className="flex flex-col gap-2 sm:gap-3">
@@ -675,9 +670,7 @@ export default function WeatherHero({
                 </div>
 
                 {/* Angka & Status ISPU */}
-                <div className={`flex flex-col transition-all duration-200 ease-out ${
-                  isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-                }`}>
+                <div className="flex flex-col">
                   <div
                     className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                     style={{ fontSize: 'clamp(60px, 11vw, 150px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.04em' }}
@@ -691,32 +684,29 @@ export default function WeatherHero({
                     {displayedStatus}
                   </p>
                 </div>
-              </div>
-            </div>
 
-            {/* Polutan — tablet/desktop only (di bawah ISPU) */}
-            <div className="hidden md:flex flex-col gap-2.5 animate-fade-up" style={{ animationDelay: '240ms' }}>
-              <div className={`flex flex-col gap-2 sm:gap-3 transition-all duration-200 ease-out ${
-                isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-              }`}>
-                <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase">
-                  Parameter Polutan
-                </p>
-                <div className="flex items-start gap-8 lg:gap-10">
-                  {[
-                    { label: 'PM2.5', value: displayedPm25, unit: 'µg/m³' },
-                    { label: 'CO',    value: displayedCo,   unit: 'µg/m³' },
-                  ].map(p => (
-                    <div key={p.label} className="flex flex-col">
-                      <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
-                      <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                        isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-                      }`}>{p.value}</span>
-                      <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
-                    </div>
-                  ))}
+                {/* Parameter Polutan */}
+                <div className="flex flex-col gap-2 sm:gap-3 pt-1">
+                  <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase">
+                    Parameter Polutan
+                  </p>
+                  <div className="flex items-start gap-8 lg:gap-10">
+                    {[
+                      { label: 'PM2.5', value: displayedPm25, unit: 'µg/m³' },
+                      { label: 'CO',    value: displayedCo,   unit: 'µg/m³' },
+                    ].map(p => (
+                      <div key={p.label} className="flex flex-col">
+                        <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
+                        <span className="font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
+                          {p.value}
+                        </span>
+                        <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
+
             </div>
 
             {/* Tombol Notifikasi */}

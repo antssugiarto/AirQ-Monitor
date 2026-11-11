@@ -510,19 +510,16 @@ export default function RekomendasiMitigasiClient({
   const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(activeDeviceId)
 
-  useEffect(() => {
-    // Saat perangkat berganti, sinkronkan semua nilai seketika tanpa transisi terpisah
-    if (prevDeviceIdRef.current !== activeDeviceId) {
-      prevDeviceIdRef.current = activeDeviceId
-      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(status)
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      setIsTransitioningMetrics(false)
-      return
-    }
+  // Sinkronkan state seketika saat prop device berubah (adjust state during render)
+  if (prevDeviceIdRef.current !== activeDeviceId) {
+    prevDeviceIdRef.current = activeDeviceId
+    setDisplayedScore(currentScoreStr)
+    setDisplayedStatus(status)
+    setDisplayedPm25(pm25Formatted)
+    setDisplayedCo(coFormatted)
+  }
 
+  useEffect(() => {
     const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== status
     const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
@@ -540,7 +537,7 @@ export default function RekomendasiMitigasiClient({
         setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [activeDeviceId, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
+  }, [currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
