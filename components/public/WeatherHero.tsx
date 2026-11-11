@@ -198,14 +198,21 @@ export default function WeatherHero({
     }
     return propsIspuMode || 'realtime'
   })
-  const ispuMode = propsIspuMode !== undefined ? propsIspuMode : internalMode
+
+  // Sinkronkan internalMode jika propsIspuMode berubah dari luar
+  useEffect(() => {
+    if (propsIspuMode && propsIspuMode !== internalMode) {
+      setInternalMode(propsIspuMode)
+    }
+  }, [propsIspuMode])
+
+  const ispuMode = internalMode
 
   const handleModeChange = (newMode: IspuMode) => {
     if (newMode === ispuMode) return
+    setInternalMode(newMode)
     if (onIspuModeChange) {
       onIspuModeChange(newMode)
-    } else {
-      setInternalMode(newMode)
     }
     if (typeof window !== 'undefined') {
       localStorage.setItem('airq-ispu-mode', newMode)
@@ -496,32 +503,51 @@ export default function WeatherHero({
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
+  const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
+  const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
-  const prevIspuModeRef = useRef(ispuMode)
 
-  // Sinkronkan state seketika saat prop device atau mode berubah (adjust state during render)
+  // Saat perangkat berganti (pilih perangkat di peta / dropdown):
+  // sinkronkan semua nilai seketika selama isTransitioningData aktif pada parent
   if (prevDeviceIdRef.current !== device?.id) {
     prevDeviceIdRef.current = device?.id
-    prevIspuModeRef.current = ispuMode
+    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
     setDisplayedScore(currentScoreStr)
     setDisplayedStatus(currentStatusText)
     setDisplayedPm25(pm25Formatted)
     setDisplayedCo(coFormatted)
-  } else if (prevIspuModeRef.current !== ispuMode) {
-    prevIspuModeRef.current = ispuMode
-    setDisplayedScore(currentScoreStr)
-    setDisplayedStatus(currentStatusText)
-    setDisplayedPm25(pm25Formatted)
-    setDisplayedCo(coFormatted)
+    setIsTransitioningIspu(false)
   }
 
-  // Update nilai saat sensor realtime mengirimkan data baru (pada perangkat & mode yang sama)
+  // Transisi halus nilai skor & status saat tab ISPU berpindah atau skor terhitung berubah
   useEffect(() => {
-    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
-    if (displayedStatus !== currentStatusText) setDisplayedStatus(currentStatusText)
+    if (prevDeviceIdRef.current !== device?.id) return
+    if (displayedScore === currentScoreStr && displayedStatus === currentStatusText) return
+
+    setIsTransitioningIspu(true)
+    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+
+    ispuTimerRef.current = setTimeout(() => {
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(currentStatusText)
+      requestAnimationFrame(() => {
+        setIsTransitioningIspu(false)
+      })
+    }, 150)
+  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus, device?.id])
+
+  // Polutan diperbarui mulus saat live sensor readings update
+  useEffect(() => {
+    if (prevDeviceIdRef.current !== device?.id) return
     if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
     if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
-  }, [currentScoreStr, currentStatusText, pm25Formatted, coFormatted, displayedScore, displayedStatus, displayedPm25, displayedCo])
+  }, [pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
+
+  useEffect(() => {
+    return () => {
+      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+    }
+  }, [])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
@@ -604,7 +630,9 @@ export default function WeatherHero({
                 <div className={`flex items-start justify-between gap-4 transition-all duration-150 ease-out ${
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
-                  <div className="flex flex-col shrink-0">
+                  <div className={`flex flex-col shrink-0 transition-all duration-150 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(56px, 18vw, 90px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.03em' }}
@@ -660,7 +688,9 @@ export default function WeatherHero({
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   {/* Angka & Status ISPU */}
-                  <div className="flex flex-col">
+                  <div className={`flex flex-col transition-all duration-150 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(60px, 11vw, 150px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.04em' }}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useMemo, useCallback, startTransition } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { Location, Device, AirQualityResultWithReading, SensorReading, IspuMode } from '@/types'
@@ -79,9 +79,7 @@ export default function DashboardClient({
     if (propsOnIspuModeChange) {
       propsOnIspuModeChange(mode)
     } else {
-      startTransition(() => {
-        setInternalIspuMode(mode)
-      })
+      setInternalIspuMode(mode)
     }
     if (typeof window !== 'undefined') {
       localStorage.setItem('airq-ispu-mode', mode)
