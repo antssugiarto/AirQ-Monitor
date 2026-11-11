@@ -46,55 +46,21 @@ export default async function RekomendasiPage() {
   const deviceIds = (devices || []).map(d => d.id)
   const initialLastValidReadings = await loadLastValidReadings(supabase, deviceIds)
 
-  // Sinkronkan pembacaan realtime terbaru ke recentResults untuk SSR
+  // Pastikan seluruh perangkat terdaftar memiliki entri data awal untuk SSR tanpa merusak nilai kalkulasi regulasi
   const resultsList = [...(recentResults || [])]
-  if (initialLastValidReadings) {
-    for (const r of resultsList) {
-      const latest = initialLastValidReadings[r.device_id]
-      if (latest && latest.timestamp) {
-        const currentReadingTime = r.sensor_readings?.created_at
-          ? new Date(r.sensor_readings.created_at).getTime()
-          : 0
-        const latestReadingTime = new Date(latest.timestamp).getTime()
-        if (latestReadingTime > currentReadingTime) {
-          r.fuzzy_score = latest.fuzzyScore
-          r.status = latest.status
-          r.created_at = latest.timestamp
-          r.sensor_readings = {
-            id: r.sensor_readings?.id || `sr-${latestReadingTime}`,
-            device_id: latest.deviceId,
-            pm25: latest.pm25,
-            co: latest.co,
-            created_at: latest.timestamp,
-            recorded_at: latest.timestamp,
-          } as any
-        }
-      }
-    }
-  }
-
-  // Pastikan seluruh perangkat terdaftar memiliki entri data awal
   const existingDeviceIds = new Set(resultsList.map(r => r.device_id))
   for (const dev of (devices || [])) {
     if (!existingDeviceIds.has(dev.id)) {
-      const latest = initialLastValidReadings?.[dev.id]
-      const ts = latest?.timestamp || dev.last_seen_at || dev.created_at || new Date().toISOString()
+      const ts = dev.last_seen_at || dev.created_at || new Date().toISOString()
       resultsList.push({
         id: `device-${dev.id}`,
         reading_id: `sr-${dev.id}`,
         device_id: dev.id,
-        fuzzy_score: latest?.fuzzyScore ?? 0,
-        status: latest?.status ?? 'Menunggu data',
+        fuzzy_score: 0,
+        status: 'Mengumpulkan data',
         dominant_pollutant: null,
         created_at: ts,
-        sensor_readings: latest ? {
-          id: `sr-${dev.id}`,
-          device_id: dev.id,
-          pm25: latest.pm25,
-          co: latest.co,
-          created_at: ts,
-          recorded_at: ts,
-        } as any : null,
+        sensor_readings: null,
       } as any)
       existingDeviceIds.add(dev.id)
     }
