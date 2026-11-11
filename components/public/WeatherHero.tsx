@@ -20,7 +20,7 @@ interface Props {
   geoLocationSlot?: React.ReactNode
   onNavigateToRekomendasi?: () => void
   isTransitioningData?: boolean
-  initialAiData?: Record<string, { narrative?: string; recommendations?: Record<string, string[]> | null; protocols?: Record<string, Array<{ title: string; desc: string }>> | null }>
+  initialAiData?: Record<string, { narrative?: string; recommendations?: Record<string, string[]> | null; protocols?: Record<string, Array<{ title: string; desc: string }>> | null; status?: string }>
   initialProfile?: Profile
   initialPushSubscribed?: boolean
   ispuMode?: IspuMode
@@ -316,25 +316,25 @@ export default function WeatherHero({
     : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
+    const regStatus = effectiveData?.status || 'Sedang'
     const getRecs = (key?: string | null) => {
       if (!key) return null
-      return aiDataCache[key] || initialAiData?.[key]?.recommendations || null
+      const data = aiDataCache[key] || initialAiData?.[key]?.recommendations || null
+      const entryStatus = initialAiData?.[key]?.status
+      if (entryStatus && entryStatus !== regStatus) return null
+      return data
     }
 
     if (effectiveData?.id) {
-      const r = getRecs(effectiveData.id)
-      if (r) return r
-    }
-    if (effectiveData?.device_id) {
-      const r = getRecs(effectiveData.device_id)
+      const r = getRecs(`reg_${effectiveData.id}_${regStatus}`) || getRecs(effectiveData.id)
       if (r) return r
     }
     if (device?.id) {
-      const r = getRecs(device.id)
+      const r = getRecs(`reg_${device.id}_${regStatus}`)
       if (r) return r
     }
     return null
-  }, [aiDataCache, initialAiData, effectiveData?.id, effectiveData?.device_id, device?.id])
+  }, [aiDataCache, initialAiData, effectiveData?.id, effectiveData?.status, device?.id])
 
   const lastValidConditionKey = (currentLastValid && device?.id)
     ? `rt_${device.id}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
@@ -348,8 +348,8 @@ export default function WeatherHero({
 
   const hasCachedRecs = ispuMode === 'realtime'
     ? ((isAbnormal || lastValidIsNewer)
-        ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[device.id])
-        : !!(aiDataCache[conditionKey] ?? (lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)))
+        ? !!(lastValidConditionKey && aiDataCache[lastValidConditionKey]) || !!(device?.id && initialAiData?.[`rt_${device.id}_${activeStatus}`])
+        : !!(aiDataCache[conditionKey] || (device?.id && (aiDataCache[`rt_${device.id}_${activeStatus}`] || initialAiData?.[`rt_${device.id}_${activeStatus}`]))))
     : (!!regulatoryAiRecs || !!aiDataCache[conditionKey])
 
   const canFetchAi = !isAbnormal && (
@@ -392,11 +392,19 @@ export default function WeatherHero({
       })
       .then(json => {
         if (json?.success && json?.data?.recommendations) {
+          const recs = json.data.recommendations
+          const statusKey = ispuMode === 'realtime'
+            ? `rt_${device?.id || 'dev'}_${activeStatus}`
+            : `reg_${effectiveData?.id || 'res'}_${effectiveData?.status || 'nodata'}`
+          const devRegKey = ispuMode === 'regulatory' && device?.id
+            ? `reg_${device.id}_${effectiveData?.status || 'nodata'}`
+            : null
+
           setAiDataCache(prev => ({
             ...prev,
-            [conditionKey]: json.data.recommendations,
-            ...(device?.id ? { [device.id]: json.data.recommendations } : {}),
-            ...(effectiveData?.device_id ? { [effectiveData.device_id]: json.data.recommendations } : {}),
+            [conditionKey]: recs,
+            [statusKey]: recs,
+            ...(devRegKey ? { [devRegKey]: recs } : {}),
           }))
         } else {
           fetchedKeysRef.current.delete(conditionKey)
@@ -412,7 +420,7 @@ export default function WeatherHero({
           return next
         })
       })
-  }, [conditionKey, canFetchAi, hasCachedRecs, activeStatus, ispuMode, activeFuzzyScore, effectiveData, sensorReadings?.pm25, sensorReadings?.co])
+  }, [conditionKey, canFetchAi, hasCachedRecs, activeStatus, ispuMode, activeFuzzyScore, effectiveData, sensorReadings?.pm25, sensorReadings?.co, device?.id])
 
   useEffect(() => {
     const updateIndicator = () => {
@@ -467,7 +475,7 @@ export default function WeatherHero({
   const activeAiRecs = ispuMode === 'realtime'
     ? (((isAbnormal || lastValidIsNewer) && lastValidConditionKey ? aiDataCache[lastValidConditionKey] : null)
         ?? aiDataCache[conditionKey]
-        ?? (device?.id ? (initialAiData?.[device.id]?.recommendations ?? null) : null)
+        ?? (device?.id ? (aiDataCache[`rt_${device.id}_${activeStatus}`] ?? initialAiData?.[`rt_${device.id}_${activeStatus}`]?.recommendations ?? null) : null)
         ?? null)
     : (regulatoryAiRecs
         ?? aiDataCache[conditionKey]

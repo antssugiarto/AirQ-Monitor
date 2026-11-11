@@ -18,7 +18,7 @@ interface PublicAppSliderProps {
   recentResults: AirQualityResultWithReading[]
   initialActiveDeviceId?: string | null
   initialNearestSensor?: { location: Location; distance: number } | null
-  initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]>; protocols?: Record<string, AdaptiveProtocolItem[]> | null }>
+  initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]>; protocols?: Record<string, AdaptiveProtocolItem[]> | null; status?: string }>
   initialProfile?: Profile
   initialPushSubscribed?: boolean
   initialIspuMode?: IspuMode

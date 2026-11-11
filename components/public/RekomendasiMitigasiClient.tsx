@@ -19,7 +19,7 @@ interface Props {
   locations: Location[]
   devices: Device[]
   latestResults: AirQualityResultWithReading[]
-  initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]> | null; protocols?: Record<string, AdaptiveProtocolItem[]> | null }>
+  initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]> | null; protocols?: Record<string, AdaptiveProtocolItem[]> | null; status?: string }>
   onNavigateToHome?: () => void
   onNavigateToAuth?: () => void
   transitionPhase?: 'idle' | 'shrinking' | 'expanded' | 'expanding'
@@ -129,6 +129,7 @@ export default function RekomendasiMitigasiClient({
         narrative: string
         recommendations: Record<string, string[]> | null
         protocols?: Record<string, AdaptiveProtocolItem[]> | null
+        status?: string
       }
     >
   >(() => initialAiData || {})
@@ -392,36 +393,38 @@ export default function RekomendasiMitigasiClient({
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
   const regulatoryAiData = useMemo(() => {
+    const regStatus = activeData?.status || 'Sedang'
     const findRec = (key?: string | null) => {
       if (!key) return null
       const entry = aiDataCache[key] || initialAiData?.[key]
-      return entry?.recommendations ? entry : null
+      if (!entry?.recommendations) return null
+      if (entry.status && entry.status !== regStatus) return null
+      return entry
     }
 
     if (activeData?.id) {
-      const e = findRec(activeData.id)
-      if (e) return e
-    }
-    if (activeData?.device_id) {
-      const e = findRec(activeData.device_id)
+      const e = findRec(`reg_${activeData.id}_${regStatus}`) || findRec(activeData.id)
       if (e) return e
     }
     if (activeDeviceId) {
-      const e = findRec(activeDeviceId)
+      const e = findRec(`reg_${activeDeviceId}_${regStatus}`)
       if (e) return e
     }
     if (activeDevice?.id) {
-      const e = findRec(activeDevice.id)
+      const e = findRec(`reg_${activeDevice.id}_${regStatus}`)
       if (e) return e
     }
     return null
-  }, [aiDataCache, initialAiData, activeData?.id, activeData?.device_id, activeDeviceId, activeDevice?.id])
+  }, [aiDataCache, initialAiData, activeData?.id, activeData?.status, activeDeviceId, activeDevice?.id])
 
   const activeAiData = useMemo(() => {
+    const targetStatus = ispuMode === 'realtime' ? normalStatus : (activeData?.status || 'Sedang')
     const findRec = (key?: string | null) => {
       if (!key) return null
       const entry = aiDataCache[key] || initialAiData?.[key]
-      return entry?.recommendations ? entry : null
+      if (!entry?.recommendations) return null
+      if (entry.status && entry.status !== targetStatus) return null
+      return entry
     }
 
     if (!activeDeviceId && !activeDevice?.id) return null
@@ -430,20 +433,14 @@ export default function RekomendasiMitigasiClient({
       return (
         ((isAbnormal || lastValidIsNewer) && lastValidCacheKey ? findRec(lastValidCacheKey) : null)
         || findRec(cacheKey)
-        || findRec(activeDeviceId)
-        || findRec(activeDevice?.id)
-        || findRec(activeData?.device_id)
-        || findRec(activeData?.id)
+        || (activeDeviceId ? findRec(`rt_${activeDeviceId}_${normalStatus}`) : null)
+        || (activeDevice?.id ? findRec(`rt_${activeDevice.id}_${normalStatus}`) : null)
         || null
       )
     } else {
       return (
         regulatoryAiData
-        || findRec(activeData?.id)
         || findRec(cacheKey)
-        || findRec(activeDeviceId)
-        || findRec(activeDevice?.id)
-        || findRec(activeData?.device_id)
         || null
       )
     }
@@ -455,8 +452,8 @@ export default function RekomendasiMitigasiClient({
     cacheKey,
     activeDeviceId,
     activeDevice?.id,
-    activeData?.id,
-    activeData?.device_id,
+    normalStatus,
+    activeData?.status,
     regulatoryAiData,
     aiDataCache,
     initialAiData,
@@ -508,12 +505,20 @@ export default function RekomendasiMitigasiClient({
             narrative: json.data.narrative,
             recommendations: json.data.recommendations || null,
             protocols: json.data.protocols || null,
+            status: ispuMode === 'realtime' ? normalStatus : (activeData?.status || 'Sedang'),
           }
+          const statusKey = ispuMode === 'realtime'
+            ? `rt_${activeDeviceId}_${normalStatus}`
+            : `reg_${activeData?.id || activeDeviceId || 'dev'}_${activeData?.status || 'Sedang'}`
+          const devRegKey = ispuMode === 'regulatory' && activeDeviceId
+            ? `reg_${activeDeviceId}_${activeData?.status || 'Sedang'}`
+            : null
+
           setAiDataCache(prev => ({
             ...prev,
             [cacheKey]: entry,
-            ...(activeDeviceId ? { [activeDeviceId]: entry } : {}),
-            ...(activeData?.id ? { [activeData.id]: entry } : {}),
+            [statusKey]: entry,
+            ...(devRegKey ? { [devRegKey]: entry } : {}),
           }))
         } else {
           fetchedKeysRef.current.delete(cacheKey)
@@ -529,7 +534,7 @@ export default function RekomendasiMitigasiClient({
           return next
         })
       })
-  }, [cacheKey, canFetchAi, hasCachedRecs, activeData?.id, activeDeviceId, status, ispuMode, activeFuzzyScore, sensorReadings?.pm25, sensorReadings?.co])
+  }, [cacheKey, canFetchAi, hasCachedRecs, activeData?.id, activeData?.status, activeDeviceId, status, ispuMode, activeFuzzyScore, sensorReadings?.pm25, sensorReadings?.co, normalStatus])
 
   const displayNarrative = (activeAiData?.narrative && activeAiData.narrative.trim().length > 0) ? activeAiData.narrative : defaultNarrative
   const currentRecs = (activeAiData?.recommendations && activeAiData.recommendations[profile] && activeAiData.recommendations[profile].length > 0)
@@ -604,9 +609,13 @@ export default function RekomendasiMitigasiClient({
   useEffect(() => {
     liveDevices.forEach(d => {
       const data = latestDataMap.get(d.id)
+      const regStatus = data?.status || 'Sedang'
+      const regKey = `reg_${d.id}_${regStatus}`
+      const resKey = data?.id ? `reg_${data.id}_${regStatus}` : null
       const hasExistingRecs = !!(
-        aiDataCache[d.id]?.recommendations ||
-        initialAiData?.[d.id]?.recommendations ||
+        aiDataCache[regKey]?.recommendations ||
+        initialAiData?.[regKey]?.recommendations ||
+        (resKey && (aiDataCache[resKey]?.recommendations || initialAiData?.[resKey]?.recommendations)) ||
         (data?.id && (aiDataCache[data.id]?.recommendations || initialAiData?.[data.id]?.recommendations))
       )
       if (data?.id && !hasExistingRecs && data.status !== 'Mengumpulkan data') {
@@ -626,10 +635,12 @@ export default function RekomendasiMitigasiClient({
                 narrative: json.data.narrative,
                 recommendations: json.data.recommendations || null,
                 protocols: json.data.protocols || null,
+                status: regStatus,
               }
               setAiDataCache(prev => ({
                 ...prev,
-                [d.id]: entry,
+                [regKey]: entry,
+                ...(resKey ? { [resKey]: entry } : {}),
                 ...(data.id ? { [data.id]: entry } : {}),
               }))
             }

@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { RecommendationCache } from '@/types'
+import { HEALTH_RISK_MAPPING } from '@/lib/constants/recommendations'
 
 type InsertCacheParams = {
   result_id?: string       // Opsional — hanya untuk mode Regulasi (FK ke air_quality_results)
@@ -83,6 +84,8 @@ export async function findMatchingCache(
 
     const { data, error } = await query
 
+    const expectedRisk = HEALTH_RISK_MAPPING[status]
+
     if (!error && data && data.length > 0) {
       type CacheEntry = RecommendationCache & {
         air_quality_results?: {
@@ -92,22 +95,27 @@ export async function findMatchingCache(
         } | null
       }
 
-      // Prioritaskan cache yang selisih skor fuzzynya paling dekat jika ada beberapa kandidat
-      const sorted = [...(data as unknown as CacheEntry[])].sort((a, b) => {
-        const diffA = Math.abs((a.air_quality_results?.fuzzy_score ?? 0) - score)
-        const diffB = Math.abs((b.air_quality_results?.fuzzy_score ?? 0) - score)
-        return diffA - diffB
-      })
+      const validCandidates = (data as unknown as CacheEntry[]).filter(
+        item => !item.health_risk_level || !expectedRisk || item.health_risk_level === expectedRisk
+      )
 
-      const best = sorted[0]
-      return {
-        id: best.id,
-        result_id: best.result_id,
-        ai_narrative: best.ai_narrative,
-        recommendations: best.recommendations,
-        protocols: best.protocols,
-        health_risk_level: best.health_risk_level,
-        created_at: best.created_at,
+      if (validCandidates.length > 0) {
+        const sorted = [...validCandidates].sort((a, b) => {
+          const diffA = Math.abs((a.air_quality_results?.fuzzy_score ?? 0) - score)
+          const diffB = Math.abs((b.air_quality_results?.fuzzy_score ?? 0) - score)
+          return diffA - diffB
+        })
+
+        const best = sorted[0]
+        return {
+          id: best.id,
+          result_id: best.result_id,
+          ai_narrative: best.ai_narrative,
+          recommendations: best.recommendations,
+          protocols: best.protocols,
+          health_risk_level: best.health_risk_level,
+          created_at: best.created_at,
+        }
       }
     }
 
@@ -122,7 +130,7 @@ export async function findMatchingCache(
         .limit(1)
         .maybeSingle()
 
-      if (fallbackData) {
+      if (fallbackData && (!fallbackData.health_risk_level || !expectedRisk || fallbackData.health_risk_level === expectedRisk)) {
         return {
           id: fallbackData.id,
           result_id: fallbackData.result_id,
