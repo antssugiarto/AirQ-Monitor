@@ -178,11 +178,38 @@ export async function loadInitialAiData(
         }
       }
 
-      // Hanya gunakan fallback regulasi ke device_id jika belum diisi oleh lastValidReadings
+      // Sinkronkan pemetaan dua arah antara result_id dan device_id untuk setiap record recentResults
       if (recentResults) {
         for (const r of recentResults) {
           if (r.device_id && initialAiData[r.id] && !initialAiData[r.device_id] && r.status !== 'Mengumpulkan data') {
             initialAiData[r.device_id] = initialAiData[r.id]
+          }
+          if (r.id && r.device_id && initialAiData[r.device_id] && !initialAiData[r.id]) {
+            initialAiData[r.id] = initialAiData[r.device_id]
+          }
+        }
+      }
+    }
+
+    // 4. Pastikan setiap perangkat aktif / terdaftar memiliki entri rekomendasi AI awal
+    if (recentResults) {
+      for (const r of recentResults) {
+        if (!initialAiData[r.device_id] && r.status && r.status !== 'Mengumpulkan data') {
+          const matched = allRealtime.find(c =>
+            c.recommendations && (
+              c.cache_key?.startsWith(`rt_${r.device_id}_${r.status}_`) ||
+              c.cache_key?.includes(`_${r.status}_`)
+            )
+          ) || (regulatoryCaches ? regulatoryCaches.find(c => c.recommendations) : null)
+
+          if (matched) {
+            const entry = {
+              narrative: matched.ai_narrative,
+              recommendations: matched.recommendations,
+              protocols: matched.protocols || null,
+            }
+            initialAiData[r.device_id] = entry
+            if (r.id) initialAiData[r.id] = entry
           }
         }
       }

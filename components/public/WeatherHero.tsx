@@ -328,18 +328,25 @@ export default function WeatherHero({
     : (effectiveData?.status ?? 'Mengumpulkan data')
 
   const regulatoryAiRecs = useMemo(() => {
-    if (!initialAiData) return null
-    if (effectiveData?.id && initialAiData[effectiveData.id]?.recommendations) {
-      return initialAiData[effectiveData.id].recommendations
+    const getRecs = (key?: string | null) => {
+      if (!key) return null
+      return aiDataCache[key] || initialAiData?.[key]?.recommendations || null
     }
-    if (effectiveData?.device_id && initialAiData[effectiveData.device_id]?.recommendations) {
-      return initialAiData[effectiveData.device_id].recommendations
+
+    if (effectiveData?.id) {
+      const r = getRecs(effectiveData.id)
+      if (r) return r
     }
-    if (device?.id && initialAiData[device.id]?.recommendations) {
-      return initialAiData[device.id].recommendations
+    if (effectiveData?.device_id) {
+      const r = getRecs(effectiveData.device_id)
+      if (r) return r
+    }
+    if (device?.id) {
+      const r = getRecs(device.id)
+      if (r) return r
     }
     return null
-  }, [initialAiData, effectiveData?.id, effectiveData?.device_id, device?.id])
+  }, [aiDataCache, initialAiData, effectiveData?.id, effectiveData?.device_id, device?.id])
 
   const lastValidConditionKey = (currentLastValid && device?.id)
     ? `rt_${device.id}_${currentLastValid.status}_${Math.floor(currentLastValid.fuzzyScore / 10) * 10}`
@@ -397,7 +404,12 @@ export default function WeatherHero({
       })
       .then(json => {
         if (json?.success && json?.data?.recommendations) {
-          setAiDataCache(prev => ({ ...prev, [conditionKey]: json.data.recommendations }))
+          setAiDataCache(prev => ({
+            ...prev,
+            [conditionKey]: json.data.recommendations,
+            ...(device?.id ? { [device.id]: json.data.recommendations } : {}),
+            ...(effectiveData?.device_id ? { [effectiveData.device_id]: json.data.recommendations } : {}),
+          }))
         } else {
           fetchedKeysRef.current.delete(conditionKey)
         }

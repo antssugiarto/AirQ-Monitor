@@ -132,6 +132,12 @@ export default function RekomendasiMitigasiClient({
       }
     >
   >(() => initialAiData || {})
+
+  useEffect(() => {
+    if (initialAiData) {
+      setAiDataCache(prev => ({ ...initialAiData, ...prev }))
+    }
+  }, [initialAiData])
   const tabsRef = useRef<HTMLDivElement>(null)
   const bannerContentRef = useRef<HTMLDivElement>(null)
   const locDropdownRef = useRef<HTMLDivElement>(null)
@@ -393,35 +399,82 @@ export default function RekomendasiMitigasiClient({
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
   const regulatoryAiData = useMemo(() => {
-    if (!initialAiData) return null
-    if (activeData?.id && initialAiData[activeData.id]) {
-      return initialAiData[activeData.id]
+    const findRec = (key?: string | null) => {
+      if (!key) return null
+      const entry = aiDataCache[key] || initialAiData?.[key]
+      return entry?.recommendations ? entry : null
+    }
+
+    if (activeData?.id) {
+      const e = findRec(activeData.id)
+      if (e) return e
+    }
+    if (activeData?.device_id) {
+      const e = findRec(activeData.device_id)
+      if (e) return e
+    }
+    if (activeDeviceId) {
+      const e = findRec(activeDeviceId)
+      if (e) return e
+    }
+    if (activeDevice?.id) {
+      const e = findRec(activeDevice.id)
+      if (e) return e
     }
     return null
-  }, [initialAiData, activeData?.id])
+  }, [aiDataCache, initialAiData, activeData?.id, activeData?.device_id, activeDeviceId, activeDevice?.id])
 
-  const activeAiData = activeDeviceId
-    ? (ispuMode === 'realtime'
-        ? (((isAbnormal || lastValidIsNewer) && lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)
-            || aiDataCache[cacheKey]
-            || (activeDeviceId ? initialAiData?.[activeDeviceId] : null)
-            || null)
-        : (regulatoryAiData
-            || (activeData?.id ? initialAiData?.[activeData.id] : null)
-            || aiDataCache[cacheKey]
-            || null))
-    : null
+  const activeAiData = useMemo(() => {
+    const findRec = (key?: string | null) => {
+      if (!key) return null
+      const entry = aiDataCache[key] || initialAiData?.[key]
+      return entry?.recommendations ? entry : null
+    }
 
-  const hasCachedRecs = ispuMode === 'realtime'
-    ? (isAbnormal
-        ? !!(lastValidCacheKey && aiDataCache[lastValidCacheKey]) || !!(activeDeviceId && initialAiData?.[activeDeviceId])
-        : !!(aiDataCache[cacheKey] ?? (lastValidCacheKey ? aiDataCache[lastValidCacheKey] : null)))
-    : (!!regulatoryAiData || (activeData?.id ? !!initialAiData?.[activeData.id] : false) || !!aiDataCache[cacheKey])
+    if (!activeDeviceId && !activeDevice?.id) return null
+
+    if (ispuMode === 'realtime') {
+      return (
+        ((isAbnormal || lastValidIsNewer) && lastValidCacheKey ? findRec(lastValidCacheKey) : null)
+        || findRec(cacheKey)
+        || findRec(activeDeviceId)
+        || findRec(activeDevice?.id)
+        || findRec(activeData?.device_id)
+        || findRec(activeData?.id)
+        || null
+      )
+    } else {
+      return (
+        regulatoryAiData
+        || findRec(activeData?.id)
+        || findRec(cacheKey)
+        || findRec(activeDeviceId)
+        || findRec(activeDevice?.id)
+        || findRec(activeData?.device_id)
+        || null
+      )
+    }
+  }, [
+    ispuMode,
+    isAbnormal,
+    lastValidIsNewer,
+    lastValidCacheKey,
+    cacheKey,
+    activeDeviceId,
+    activeDevice?.id,
+    activeData?.id,
+    activeData?.device_id,
+    regulatoryAiData,
+    aiDataCache,
+    initialAiData,
+  ])
+
+  const hasCachedRecs = !!activeAiData?.recommendations
 
   const canFetchAi = !isAbnormal && (
     ispuMode === 'realtime'
       ? (!!activeDeviceId && normalStatus !== 'Mengumpulkan data')
-      : (!!activeData?.id && activeData.status !== 'Mengumpulkan data')
+      : ((!!activeData?.id || !!activeDeviceId) && normalStatus !== 'Mengumpulkan data')
   )
 
   const [fetchingKeys, setFetchingKeys] = useState<Record<string, boolean>>({})
@@ -445,8 +498,8 @@ export default function RekomendasiMitigasiClient({
       if (sensorReadings?.pm25 != null) params.set('pm25', String(sensorReadings.pm25))
       if (sensorReadings?.co != null) params.set('co', String(sensorReadings.co))
     } else {
-      if (activeData?.id) params.set('resultId', activeData.id)
-      params.set('deviceId', activeDeviceId!)
+      if (activeData?.id && !activeData.id.startsWith('device-')) params.set('resultId', activeData.id)
+      if (activeDeviceId) params.set('deviceId', activeDeviceId)
     }
 
     fetch(`/api/ai-recommendation?${params.toString()}`)
@@ -458,13 +511,16 @@ export default function RekomendasiMitigasiClient({
       })
       .then(json => {
         if (json?.success && json?.data?.narrative) {
+          const entry = {
+            narrative: json.data.narrative,
+            recommendations: json.data.recommendations || null,
+            protocols: json.data.protocols || null,
+          }
           setAiDataCache(prev => ({
             ...prev,
-            [cacheKey]: {
-              narrative: json.data.narrative,
-              recommendations: json.data.recommendations || null,
-              protocols: json.data.protocols || null,
-            }
+            [cacheKey]: entry,
+            ...(activeDeviceId ? { [activeDeviceId]: entry } : {}),
+            ...(activeData?.id ? { [activeData.id]: entry } : {}),
           }))
         } else {
           fetchedKeysRef.current.delete(cacheKey)
@@ -482,8 +538,8 @@ export default function RekomendasiMitigasiClient({
       })
   }, [cacheKey, canFetchAi, hasCachedRecs, activeData?.id, activeDeviceId, status, ispuMode, activeFuzzyScore, sensorReadings?.pm25, sensorReadings?.co])
 
-  const displayNarrative = activeAiData?.narrative || defaultNarrative
-  const currentRecs = (activeAiData?.recommendations && activeAiData.recommendations[profile])
+  const displayNarrative = (activeAiData?.narrative && activeAiData.narrative.trim().length > 0) ? activeAiData.narrative : defaultNarrative
+  const currentRecs = (activeAiData?.recommendations && activeAiData.recommendations[profile] && activeAiData.recommendations[profile].length > 0)
     ? activeAiData.recommendations[profile]
     : (ACTIVITY_RECOMMENDATIONS[status]?.[profile] ?? [])
 
@@ -549,9 +605,14 @@ export default function RekomendasiMitigasiClient({
   useEffect(() => {
     liveDevices.forEach(d => {
       const data = latestDataMap.get(d.id)
-      if (data?.id && !aiDataCache[d.id] && data.status !== 'Mengumpulkan data') {
+      const hasExistingRecs = !!(
+        aiDataCache[d.id]?.recommendations ||
+        initialAiData?.[d.id]?.recommendations ||
+        (data?.id && (aiDataCache[data.id]?.recommendations || initialAiData?.[data.id]?.recommendations))
+      )
+      if (data?.id && !hasExistingRecs && data.status !== 'Mengumpulkan data') {
         const p = new URLSearchParams()
-        p.set('resultId', data.id)
+        if (!data.id.startsWith('device-')) p.set('resultId', data.id)
         p.set('deviceId', d.id)
         fetch(`/api/ai-recommendation?${p.toString()}`)
           .then(async res => {
@@ -562,20 +623,22 @@ export default function RekomendasiMitigasiClient({
           })
           .then(json => {
             if (json?.success && json?.data?.narrative) {
+              const entry = {
+                narrative: json.data.narrative,
+                recommendations: json.data.recommendations || null,
+                protocols: json.data.protocols || null,
+              }
               setAiDataCache(prev => ({
                 ...prev,
-                [d.id]: {
-                  narrative: json.data.narrative,
-                  recommendations: json.data.recommendations || null,
-                  protocols: json.data.protocols || null,
-                }
+                [d.id]: entry,
+                ...(data.id ? { [data.id]: entry } : {}),
               }))
             }
           })
           .catch(() => {})
       }
     })
-  }, [liveDevices, latestDataMap, aiDataCache])
+  }, [liveDevices, latestDataMap, aiDataCache, initialAiData])
 
   const currentProfileLabel = useMemo(() => {
     return profiles.find(p => p.id === profile)?.label || 'Umum'
