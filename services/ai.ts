@@ -344,13 +344,16 @@ export async function generateAiRecommendation(
     try {
       const rtCached = await getRecommendationByCacheKey(input.cacheKey)
       if (rtCached?.ai_narrative) {
-        return {
-          narrative: rtCached.ai_narrative,
-          healthRiskLevel: (rtCached.health_risk_level as HealthRiskLevel) || healthRiskLevel,
-          provider: 'cache',
-          recommendations: (rtCached.recommendations as Record<Profile, string[]>) || defaultRecs,
-          protocols: (rtCached.protocols as Record<Profile, AdaptiveProtocolItem[]>) || defaultProtocols,
-          cachedId: rtCached.id,
+        const isRiskMatch = !rtCached.health_risk_level || rtCached.health_risk_level === healthRiskLevel
+        if (isRiskMatch) {
+          return {
+            narrative: rtCached.ai_narrative,
+            healthRiskLevel: (rtCached.health_risk_level as HealthRiskLevel) || healthRiskLevel,
+            provider: 'cache',
+            recommendations: (rtCached.recommendations as Record<Profile, string[]>) || defaultRecs,
+            protocols: (rtCached.protocols as Record<Profile, AdaptiveProtocolItem[]>) || defaultProtocols,
+            cachedId: rtCached.id,
+          }
         }
       }
     } catch (err) {

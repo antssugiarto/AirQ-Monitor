@@ -139,6 +139,10 @@ export async function loadInitialAiData(
       if (c.cache_key && !initialAiData[c.cache_key] && c.recommendations) {
         const parts = c.cache_key.split('_')
         const inferredStatus = parts.length >= 3 ? parts[2] : undefined
+        const expectedRisk = inferredStatus ? HEALTH_RISK_MAPPING[inferredStatus] : null
+        if (c.health_risk_level && expectedRisk && c.health_risk_level !== expectedRisk) {
+          continue
+        }
         initialAiData[c.cache_key] = {
           narrative: c.ai_narrative,
           recommendations: c.recommendations,
@@ -156,8 +160,11 @@ export async function loadInitialAiData(
         if (initialAiData[exactKey]) {
           initialAiData[statusKey] = initialAiData[exactKey]
         } else {
+          const expectedRisk = HEALTH_RISK_MAPPING[v.status]
           const matched = allRealtime.find((c): c is CacheRow & { recommendations: Record<string, string[]> } => 
-            Boolean(c.recommendations) && Boolean(
+            Boolean(c.recommendations) &&
+            (!c.health_risk_level || !expectedRisk || c.health_risk_level === expectedRisk) &&
+            Boolean(
               c.cache_key?.startsWith(`rt_${deviceId}_${v.status}_`) ||
               c.cache_key?.includes(`_${v.status}_`)
             )
