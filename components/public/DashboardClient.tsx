@@ -18,6 +18,7 @@ interface Props {
   recentResults: AirQualityResultWithReading[]
   liveReadings?: SensorReading[]
   activeDeviceId?: string | null
+  initialNearestSensor?: { location: Location; distance: number } | null
   onDeviceChange?: (deviceId: string) => void
   onSensorUpdate?: (deviceId: string, reading?: SensorReading | null, result?: Partial<AirQualityResultWithReading> | null, payloadStatus?: string) => void
   initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]> }>
@@ -37,6 +38,7 @@ export default function DashboardClient({
   recentResults,
   liveReadings: propsLiveReadings,
   activeDeviceId: propsActiveDeviceId,
+  initialNearestSensor,
   onDeviceChange: propsOnDeviceChange,
   onSensorUpdate: propsOnSensorUpdate,
   initialAiData,
@@ -53,6 +55,13 @@ export default function DashboardClient({
   const [internalDevices, setInternalDevices] = useState<Device[]>(devices)
   const [internalLocations, setInternalLocations] = useState<Location[]>(locations)
   const [internalActiveId, setInternalActiveId] = useState<string | null>(() => {
+    if (propsActiveDeviceId && devices.some(d => d.id === propsActiveDeviceId)) {
+      return propsActiveDeviceId
+    }
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('airq-nearest-device-id')
+      if (saved && devices.some(d => d.id === saved)) return saved
+    }
     const firstWithData = devices.find(d => recentResults.some(r => r.device_id === d.id))
     return firstWithData?.id ?? (devices[0]?.id ?? null)
   })
@@ -353,6 +362,7 @@ export default function DashboardClient({
             locations={liveLocations}
             devices={liveDevices}
             latestData={latestPerDevice}
+            initialNearestSensor={initialNearestSensor}
             onNearestFound={handleDeviceChange}
           />
         }

@@ -2,7 +2,8 @@ import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/admin'
 import PublicAppSlider from '@/components/public/PublicAppSlider'
 import { profiles, Profile } from '@/lib/constants/recommendations'
-import { IspuMode } from '@/types'
+import { IspuMode, Location } from '@/types'
+import { calculateDistance } from '@/lib/utils/haversine'
 import { loadInitialAiData } from '@/lib/server/loadInitialAiData'
 import { loadLastValidReadings } from '@/lib/server/loadLastValidReadings'
 
@@ -96,12 +97,68 @@ export default async function HomePage() {
 
   const initialAiData = await loadInitialAiData(supabase, resultsList, initialLastValidReadings)
 
+  // Deteksi perangkat & lokasi terdekat dari preferensi cookie untuk SSR instan tanpa jeda
+  const rawNearestDevId = cookieStore.get('airq-nearest-device-id')?.value
+  const userLatStr = cookieStore.get('airq-user-lat')?.value
+  const userLonStr = cookieStore.get('airq-user-lon')?.value
+
+  let initialActiveDeviceId: string | null = null
+  let initialNearestSensor: { location: Location; distance: number } | null = null
+
+  if (userLatStr && userLonStr && locations && devices) {
+    const uLat = parseFloat(userLatStr)
+    const uLon = parseFloat(userLonStr)
+    if (!isNaN(uLat) && !isNaN(uLon)) {
+      const validLocIds = new Set(devices.filter(d => d.location_id).map(d => d.location_id))
+      let closestLoc: Location | null = null
+      let minDist = Infinity
+
+      for (const loc of locations) {
+        if (loc.latitude && loc.longitude && validLocIds.has(loc.id)) {
+          const d = calculateDistance(uLat, uLon, loc.latitude, loc.longitude)
+          if (d < minDist) {
+            minDist = d
+            closestLoc = loc
+          }
+        }
+      }
+
+      if (closestLoc && minDist <= 30.0) {
+        const dev = devices.find(d => d.location_id === closestLoc!.id)
+        if (dev) {
+          initialActiveDeviceId = dev.id
+          initialNearestSensor = { location: closestLoc, distance: minDist }
+        }
+      }
+    }
+  }
+
+  if (!initialActiveDeviceId && rawNearestDevId && devices?.some(d => d.id === rawNearestDevId)) {
+    initialActiveDeviceId = rawNearestDevId
+    const dev = devices.find(d => d.id === rawNearestDevId)
+    if (dev?.location_id && locations) {
+      const loc = locations.find(l => l.id === dev.location_id)
+      if (loc && userLatStr && userLonStr) {
+        const uLat = parseFloat(userLatStr)
+        const uLon = parseFloat(userLonStr)
+        if (!isNaN(uLat) && !isNaN(uLon) && loc.latitude && loc.longitude) {
+          initialNearestSensor = {
+            location: loc,
+            distance: calculateDistance(uLat, uLon, loc.latitude, loc.longitude),
+          }
+        }
+      }
+    }
+  }
+
   return (
     <PublicAppSlider
       initialView="home"
       locations={locations || []}
       devices={devices || []}
       recentResults={resultsList}
+      initialActiveDeviceId={initialActiveDeviceId}
+      initialNearestSensor={initialNearestSensor}
       initialAiData={initialAiData}
       initialProfile={initialProfile}
       initialPushSubscribed={initialPushSubscribed}

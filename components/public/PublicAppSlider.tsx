@@ -16,6 +16,8 @@ interface PublicAppSliderProps {
   locations: Location[]
   devices: Device[]
   recentResults: AirQualityResultWithReading[]
+  initialActiveDeviceId?: string | null
+  initialNearestSensor?: { location: Location; distance: number } | null
   initialAiData?: Record<string, { narrative: string; recommendations: Record<string, string[]>; protocols?: Record<string, AdaptiveProtocolItem[]> | null }>
   initialProfile?: Profile
   initialPushSubscribed?: boolean
@@ -28,6 +30,8 @@ export default function PublicAppSlider({
   locations,
   devices,
   recentResults,
+  initialActiveDeviceId,
+  initialNearestSensor,
   initialAiData,
   initialProfile,
   initialPushSubscribed,
@@ -99,8 +103,15 @@ export default function PublicAppSlider({
     return map
   }, [liveResults])
 
-  // Perangkat aktif awal dipilih dari yang sudah memiliki data
+  // Perangkat aktif awal dipilih dari perangkat terdekat (cookie / props / localStorage)
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(() => {
+    if (initialActiveDeviceId && devices.some(d => d.id === initialActiveDeviceId)) {
+      return initialActiveDeviceId
+    }
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('airq-nearest-device-id')
+      if (saved && devices.some(d => d.id === saved)) return saved
+    }
     const firstWithData = devices.find(d => recentResults.some(r => r.device_id === d.id))
     return firstWithData?.id ?? (devices[0]?.id ?? null)
   })
@@ -465,6 +476,7 @@ export default function PublicAppSlider({
             recentResults={liveResults}
             liveReadings={liveReadings}
             activeDeviceId={effectiveActiveDeviceId || activeDeviceId}
+            initialNearestSensor={initialNearestSensor}
             onDeviceChange={setActiveDeviceId}
             onSensorUpdate={applySensorUpdate}
             initialAiData={initialAiData}

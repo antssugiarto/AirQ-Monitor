@@ -119,6 +119,16 @@
   to   { opacity: 1; transform: none; }
 }
 
+@keyframes spawn-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fade-out-down {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(4px); }
+}
+
 /* Animation utilities */
 .animate-fade-up         { animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-fade-in         { animation: fade-in 0.35s ease both; }
@@ -126,6 +136,8 @@
 .animate-slide-in-right  { animation: slide-in-right 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-count-up        { animation: count-up 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-fade-subtle     { animation: fade-subtle 0.2s ease-out both; }
+.animate-spawn-up        { animation: spawn-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-fade-out        { animation: fade-out-down 0.18s ease-in both; }
 
 /* Delay utilities */
 .delay-75  { animation-delay: 75ms; }

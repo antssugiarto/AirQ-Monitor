@@ -9,6 +9,7 @@ interface Props {
   locations: Location[]
   devices: Device[]
   latestData: Map<string, AirQualityResultWithReading>
+  initialNearestSensor?: { location: Location; distance: number } | null
   onNearestFound: (deviceId: string) => void
 }
 
@@ -21,29 +22,91 @@ interface GeoState {
   sensor: { location: Location; distance: number } | null
 }
 
-export default function GeoLocationSection({ locations, devices, latestData, onNearestFound }: Props) {
-  const [state, setState] = useState<GeoState>({ status: 'loading', sensor: null })
-  const [isTransitioning, setIsTransitioning] = useState(false)
+export default function GeoLocationSection({
+  locations,
+  devices,
+  latestData,
+  initialNearestSensor,
+  onNearestFound,
+}: Props) {
+  const [state, setState] = useState<GeoState>(() => {
+    if (initialNearestSensor) {
+      return { status: 'success', sensor: initialNearestSensor }
+    }
+    return { status: 'loading', sensor: null }
+  })
+  const [isExiting, setIsExiting] = useState(false)
 
   const isMountedRef = useRef(true)
   const hasRequestedRef = useRef(false)
   const requestIdRef = useRef(0)
-  const transitionTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const animTimerRef = useRef<NodeJS.Timeout | null>(null)
   const delayTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   const transitionTo = useCallback((nextState: GeoState) => {
-    setIsTransitioning(true)
-    if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current)
+    setIsExiting(true)
+    if (animTimerRef.current) clearTimeout(animTimerRef.current)
 
-    transitionTimerRef.current = setTimeout(() => {
+    animTimerRef.current = setTimeout(() => {
       if (!isMountedRef.current) return
       setState(nextState)
-      requestAnimationFrame(() => {
-        if (!isMountedRef.current) return
-        setIsTransitioning(false)
-      })
-    }, 150)
+      setIsExiting(false)
+    }, 180)
   }, [])
+
+  const saveLocationPreferences = (devId: string, lat: number, lon: number) => {
+    if (typeof document !== 'undefined') {
+      document.cookie = `airq-nearest-device-id=${devId}; path=/; max-age=31536000; SameSite=Lax`
+      document.cookie = `airq-user-lat=${lat}; path=/; max-age=31536000; SameSite=Lax`
+      document.cookie = `airq-user-lon=${lon}; path=/; max-age=31536000; SameSite=Lax`
+      localStorage.setItem('airq-nearest-device-id', devId)
+      localStorage.setItem('airq-user-lat', String(lat))
+      localStorage.setItem('airq-user-lon', String(lon))
+    }
+  }
+
+  const findNearest = useCallback((lat: number, lon: number, isInitial = false, startTime = Date.now()) => {
+    if (!isMountedRef.current) return
+
+    const validLocIds = new Set(
+      devices.filter(d => d.location_id).map(d => d.location_id)
+    )
+    let closest: Location | null = null
+    let minDist = Infinity
+
+    locations.forEach(loc => {
+      if (loc.latitude && loc.longitude && validLocIds.has(loc.id)) {
+        const d = calculateDistance(lat, lon, loc.latitude, loc.longitude)
+        if (d < minDist) {
+          minDist = d
+          closest = loc
+        }
+      }
+    })
+
+    const elapsed = Date.now() - startTime
+    const minDelay = isInitial ? 0 : 400
+    const delay = Math.max(0, minDelay - elapsed)
+
+    if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
+    delayTimerRef.current = setTimeout(() => {
+      if (!isMountedRef.current) return
+
+      if (closest && minDist <= RADIUS_LIMIT_KM) {
+        const dev = devices.find(d => d.location_id === (closest as Location).id)
+        if (dev) {
+          saveLocationPreferences(dev.id, lat, lon)
+          onNearestFound(dev.id)
+        }
+        transitionTo({
+          status: 'success',
+          sensor: { location: closest, distance: minDist },
+        })
+      } else {
+        transitionTo({ status: 'no-sensor', sensor: null })
+      }
+    }, delay)
+  }, [devices, locations, onNearestFound, transitionTo])
 
   const requestLocation = useCallback((isInitial = false) => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
@@ -62,47 +125,12 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
       navigator.geolocation.getCurrentPosition(
         ({ coords: { latitude: lat, longitude: lon } }) => {
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
-
-          const validLocIds = new Set(
-            devices.filter(d => d.location_id).map(d => d.location_id)
-          )
-          let closest: Location | null = null
-          let minDist = Infinity
-
-          locations.forEach(loc => {
-            if (loc.latitude && loc.longitude && validLocIds.has(loc.id)) {
-              const d = calculateDistance(lat, lon, loc.latitude, loc.longitude)
-              if (d < minDist) {
-                minDist = d
-                closest = loc
-              }
-            }
-          })
-
-          const elapsed = Date.now() - startTime
-          const minDelay = isInitial ? 200 : 400
-          const delay = Math.max(0, minDelay - elapsed)
-
-          if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
-          delayTimerRef.current = setTimeout(() => {
-            if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
-
-            if (closest && minDist <= RADIUS_LIMIT_KM) {
-              transitionTo({
-                status: 'success',
-                sensor: { location: closest, distance: minDist }
-              })
-              const dev = devices.find(d => d.location_id === (closest as Location).id)
-              if (dev) onNearestFound(dev.id)
-            } else {
-              transitionTo({ status: 'no-sensor', sensor: null })
-            }
-          }, delay)
+          findNearest(lat, lon, isInitial, startTime)
         },
         () => {
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
           const elapsed = Date.now() - startTime
-          const minDelay = isInitial ? 200 : 400
+          const minDelay = isInitial ? 0 : 400
           const delay = Math.max(0, minDelay - elapsed)
 
           if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
@@ -111,45 +139,63 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
             transitionTo({ status: 'error', sensor: null })
           }, delay)
         },
-        { timeout: 8000, maximumAge: 0 }
+        { timeout: 8000, maximumAge: isInitial ? 60000 : 0 }
       )
     } catch {
       if (isMountedRef.current && currentReqId === requestIdRef.current) {
         transitionTo({ status: 'error', sensor: null })
       }
     }
-  }, [devices, locations, onNearestFound, transitionTo])
+  }, [findNearest, transitionTo])
 
   useEffect(() => {
     isMountedRef.current = true
     if (!hasRequestedRef.current) {
       hasRequestedRef.current = true
-      requestLocation(true)
+      if (!initialNearestSensor) {
+        requestLocation(true)
+      } else if (typeof window !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          ({ coords: { latitude: lat, longitude: lon } }) => {
+            if (isMountedRef.current) findNearest(lat, lon, true)
+          },
+          () => {},
+          { timeout: 8000, maximumAge: 60000 }
+        )
+      }
     }
     return () => {
       isMountedRef.current = false
-      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current)
+      if (animTimerRef.current) clearTimeout(animTimerRef.current)
       if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
     }
-  }, [requestLocation])
+  }, [findNearest, initialNearestSensor, requestLocation])
 
   return (
-    <div className={`w-full min-h-[20px] flex items-center transition-all duration-200 ease-out ${
-      isTransitioning ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-    }`}>
+    <div className="w-full min-h-[20px] flex items-center overflow-hidden">
       {state.status === 'idle' && (
         <div className="w-full opacity-0" />
       )}
       
       {state.status === 'loading' && (
-        <div className="flex items-center justify-between w-full text-[#595959]">
+        <div
+          key="loading"
+          className={`flex items-center justify-between w-full text-[#595959] ${
+            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
+          }`}
+        >
           <span className="font-mono text-[12px] md:text-[13px] font-normal tracking-wider">Mencari lokasi...</span>
           <Navigation className="h-4 w-4 text-[#8C8C8C]" />
         </div>
       )}
 
       {state.status === 'error' && (
-        <div className="flex items-center justify-between w-full">
+        <div
+          key="error"
+          className={`flex items-center justify-between w-full ${
+            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
+          }`}
+        >
           <span className="font-mono text-[12px] md:text-[13px] font-normal tracking-wider text-[#595959]">Lokasi belum diaktifkan</span>
           <button
             onClick={() => requestLocation(false)}
@@ -162,7 +208,12 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
       )}
 
       {state.status === 'no-sensor' && (
-        <div className="flex items-center justify-between w-full">
+        <div
+          key="no-sensor"
+          className={`flex items-center justify-between w-full ${
+            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <Info className="h-4 w-4 text-[#595959]" />
             <span className="font-mono text-[12px] md:text-[13px] font-normal tracking-wider text-[#595959]">Tidak ada sensor di sekitar Anda</span>
@@ -178,7 +229,12 @@ export default function GeoLocationSection({ locations, devices, latestData, onN
       )}
 
       {state.status === 'success' && state.sensor && (
-        <div className="flex items-center justify-between w-full">
+        <div
+          key={`success-${state.sensor.location.id}`}
+          className={`flex items-center justify-between w-full ${
+            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <MapPin className="h-4 w-4 text-[#8C8C8C] shrink-0" />
             <span className="font-mono text-[12px] md:text-[13px] font-medium tracking-wider text-[#2A2A2A] truncate max-w-[180px] md:max-w-none">
