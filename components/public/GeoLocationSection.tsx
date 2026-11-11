@@ -36,6 +36,7 @@ export default function GeoLocationSection({
     return { status: 'loading', sensor: null }
   })
   const [isExiting, setIsExiting] = useState(false)
+  const [hasTransitioned, setHasTransitioned] = useState(false)
 
   const isMountedRef = useRef(true)
   const hasRequestedRef = useRef(false)
@@ -45,6 +46,7 @@ export default function GeoLocationSection({
 
   const transitionTo = useCallback((nextState: GeoState) => {
     setIsExiting(true)
+    setHasTransitioned(true)
     if (animTimerRef.current) clearTimeout(animTimerRef.current)
 
     animTimerRef.current = setTimeout(() => {
@@ -98,6 +100,15 @@ export default function GeoLocationSection({
           saveLocationPreferences(dev.id, lat, lon)
           onNearestFound(dev.id)
         }
+
+        if (isInitial && state.status === 'success' && state.sensor?.location.id === closest.id) {
+          setState({
+            status: 'success',
+            sensor: { location: closest, distance: minDist },
+          })
+          return
+        }
+
         transitionTo({
           status: 'success',
           sensor: { location: closest, distance: minDist },
@@ -106,7 +117,7 @@ export default function GeoLocationSection({
         transitionTo({ status: 'no-sensor', sensor: null })
       }
     }, delay)
-  }, [devices, locations, onNearestFound, transitionTo])
+  }, [devices, locations, onNearestFound, state.sensor?.location.id, state.status, transitionTo])
 
   const requestLocation = useCallback((isInitial = false) => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
@@ -171,6 +182,10 @@ export default function GeoLocationSection({
     }
   }, [findNearest, initialNearestSensor, requestLocation])
 
+  const motionClass = isExiting
+    ? 'animate-fade-out'
+    : (hasTransitioned ? 'animate-spawn-up' : '')
+
   return (
     <div className="w-full min-h-[20px] flex items-center overflow-hidden">
       {state.status === 'idle' && (
@@ -180,9 +195,7 @@ export default function GeoLocationSection({
       {state.status === 'loading' && (
         <div
           key="loading"
-          className={`flex items-center justify-between w-full text-[#595959] ${
-            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
-          }`}
+          className={`flex items-center justify-between w-full text-[#595959] ${motionClass}`}
         >
           <span className="font-mono text-[12px] md:text-[13px] font-normal tracking-wider">Mencari lokasi...</span>
           <Navigation className="h-4 w-4 text-[#8C8C8C]" />
@@ -192,9 +205,7 @@ export default function GeoLocationSection({
       {state.status === 'error' && (
         <div
           key="error"
-          className={`flex items-center justify-between w-full ${
-            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
-          }`}
+          className={`flex items-center justify-between w-full ${motionClass}`}
         >
           <span className="font-mono text-[12px] md:text-[13px] font-normal tracking-wider text-[#595959]">Lokasi belum diaktifkan</span>
           <button
@@ -210,9 +221,7 @@ export default function GeoLocationSection({
       {state.status === 'no-sensor' && (
         <div
           key="no-sensor"
-          className={`flex items-center justify-between w-full ${
-            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
-          }`}
+          className={`flex items-center justify-between w-full ${motionClass}`}
         >
           <div className="flex items-center gap-3">
             <Info className="h-4 w-4 text-[#595959]" />
@@ -231,9 +240,7 @@ export default function GeoLocationSection({
       {state.status === 'success' && state.sensor && (
         <div
           key={`success-${state.sensor.location.id}`}
-          className={`flex items-center justify-between w-full ${
-            isExiting ? 'animate-fade-out' : 'animate-spawn-up'
-          }`}
+          className={`flex items-center justify-between w-full ${motionClass}`}
         >
           <div className="flex items-center gap-2.5">
             <MapPin className="h-4 w-4 text-[#8C8C8C] shrink-0" />
