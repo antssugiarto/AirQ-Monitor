@@ -38,6 +38,7 @@ export default function GeoLocationSection({
   const [isExiting, setIsExiting] = useState(false)
   const [hasTransitioned, setHasTransitioned] = useState(false)
 
+  const stateRef = useRef(state)
   const isMountedRef = useRef(true)
   const hasRequestedRef = useRef(false)
   const requestIdRef = useRef(0)
@@ -49,10 +50,11 @@ export default function GeoLocationSection({
   )
 
   useEffect(() => {
+    stateRef.current = state
     if (state.sensor) {
       lastKnownSensorRef.current = state.sensor
     }
-  }, [state.sensor])
+  }, [state])
 
   const transitionTo = useCallback((nextState: GeoState) => {
     setIsExiting(true)
@@ -111,7 +113,7 @@ export default function GeoLocationSection({
           onNearestFound(dev.id)
         }
 
-        if (state.status === 'success' && state.sensor?.location.id === closest.id) {
+        if (stateRef.current.status === 'success' && stateRef.current.sensor?.location.id === closest.id) {
           setState({
             status: 'success',
             sensor: { location: closest, distance: minDist },
@@ -127,7 +129,7 @@ export default function GeoLocationSection({
         transitionTo({ status: 'no-sensor', sensor: null })
       }
     }, delay)
-  }, [devices, locations, onNearestFound, state.sensor?.location.id, state.status, transitionTo])
+  }, [devices, locations, onNearestFound, transitionTo])
 
   const requestLocation = useCallback((isInitial = false) => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
@@ -142,7 +144,7 @@ export default function GeoLocationSection({
       transitionTo({ status: 'loading', sensor: null })
     }
 
-    const knownSensor = state.sensor || lastKnownSensorRef.current
+    const knownSensor = stateRef.current.sensor || lastKnownSensorRef.current
 
     if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
 
@@ -202,7 +204,7 @@ export default function GeoLocationSection({
         }
       }
     }
-  }, [findNearest, state.sensor, transitionTo])
+  }, [findNearest, transitionTo])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -226,7 +228,7 @@ export default function GeoLocationSection({
       if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
     }
-  }, [findNearest, initialNearestSensor, requestLocation])
+  }, [])
 
   const motionClass = isExiting
     ? 'animate-fade-out'
