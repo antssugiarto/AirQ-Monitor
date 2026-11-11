@@ -506,11 +506,13 @@ export default function WeatherHero({
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
+  const prevModeRef = useRef(ispuMode)
 
   // Saat perangkat berganti (pilih perangkat di peta / dropdown):
   // sinkronkan semua nilai seketika selama isTransitioningData aktif pada parent
   if (prevDeviceIdRef.current !== device?.id) {
     prevDeviceIdRef.current = device?.id
+    prevModeRef.current = ispuMode
     if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
     setDisplayedScore(currentScoreStr)
     setDisplayedStatus(currentStatusText)
@@ -522,9 +524,12 @@ export default function WeatherHero({
   // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah atau nilai terhitung berubah
   useEffect(() => {
     if (prevDeviceIdRef.current !== device?.id) return
+    const isModeChanged = prevModeRef.current !== ispuMode
+    prevModeRef.current = ispuMode
+
     const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
     const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
-    if (!isScoreChanged && !isPollutantChanged) return
+    if (!isModeChanged && !isScoreChanged && !isPollutantChanged) return
 
     setIsTransitioningIspu(true)
     if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
@@ -537,8 +542,8 @@ export default function WeatherHero({
       requestAnimationFrame(() => {
         setIsTransitioningIspu(false)
       })
-    }, 150)
-  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
+    }, 180)
+  }, [ispuMode, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
 
   useEffect(() => {
     return () => {
@@ -624,10 +629,12 @@ export default function WeatherHero({
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
 
-                <div className={`flex items-start justify-between gap-4 transition-all duration-150 ease-out ${
-                  isTransitioningData || isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                <div className={`flex items-start justify-between gap-4 transition-all duration-200 ease-out ${
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
-                  <div className="flex flex-col shrink-0">
+                  <div className={`flex flex-col shrink-0 transition-all duration-200 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(56px, 18vw, 90px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.03em' }}
@@ -655,7 +662,9 @@ export default function WeatherHero({
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">
                             {p.label}
                           </span>
-                          <span className="font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
+                          <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
+                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                          }`}>
                             {p.value}
                           </span>
                           <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">
@@ -679,11 +688,13 @@ export default function WeatherHero({
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
 
-                <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-150 ease-out ${
-                  isTransitioningData || isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-200 ease-out ${
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   {/* Angka & Status ISPU */}
-                  <div className="flex flex-col">
+                  <div className={`flex flex-col transition-all duration-200 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(60px, 11vw, 150px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.04em' }}
@@ -710,7 +721,9 @@ export default function WeatherHero({
                       ].map(p => (
                         <div key={p.label} className="flex flex-col">
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
-                          <span className="font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
+                          <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
+                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                          }`}>
                             {p.value}
                           </span>
                           <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
