@@ -53,7 +53,7 @@ export default function GeoLocationSection({
       if (!isMountedRef.current) return
       setState(nextState)
       setIsExiting(false)
-    }, 180)
+    }, 150)
   }, [])
 
   const saveLocationPreferences = (devId: string, lat: number, lon: number) => {
@@ -87,7 +87,7 @@ export default function GeoLocationSection({
     })
 
     const elapsed = Date.now() - startTime
-    const minDelay = isInitial ? 0 : 400
+    const minDelay = isInitial ? 0 : 250
     const delay = Math.max(0, minDelay - elapsed)
 
     if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
@@ -141,7 +141,7 @@ export default function GeoLocationSection({
         () => {
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
           const elapsed = Date.now() - startTime
-          const minDelay = isInitial ? 0 : 400
+          const minDelay = isInitial ? 0 : 250
           const delay = Math.max(0, minDelay - elapsed)
 
           if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
@@ -150,7 +150,7 @@ export default function GeoLocationSection({
             transitionTo({ status: 'error', sensor: null })
           }, delay)
         },
-        { timeout: 8000, maximumAge: isInitial ? 60000 : 0 }
+        { timeout: 8000, maximumAge: 10000 }
       )
     } catch {
       if (isMountedRef.current && currentReqId === requestIdRef.current) {

@@ -486,12 +486,7 @@ export default function RekomendasiMitigasiClient({
     : (ACTIVITY_RECOMMENDATIONS[status]?.[profile] ?? [])
 
   const currentScoreStr = status === 'Mengumpulkan data' ? '--' : activeFuzzyScore?.toFixed(0) || '--'
-  const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
-  const [displayedStatus, setDisplayedStatus] = useState<string>(status)
-  const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
-  const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
-
-  // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
+  // State transisi serempak untuk skor, status, dan polutan
   const effectivePm25 = ispuMode === 'realtime'
     ? (isReadingValid && !lastValidIsNewer
         ? Number(sensorReadings.pm25)
@@ -506,62 +501,52 @@ export default function RekomendasiMitigasiClient({
 
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
+
+  const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
+  const [displayedStatus, setDisplayedStatus] = useState<string>(status)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
-  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
-  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
-
+  const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
+  const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(activeDeviceId)
 
   useEffect(() => {
-    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi ganda
+    // Saat perangkat berganti, sinkronkan semua nilai seketika tanpa transisi terpisah
     if (prevDeviceIdRef.current !== activeDeviceId) {
       prevDeviceIdRef.current = activeDeviceId
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(status)
       setDisplayedPm25(pm25Formatted)
       setDisplayedCo(coFormatted)
-      setIsTransitioningIspu(false)
-      setIsTransitioningPollutants(false)
+      setIsTransitioningMetrics(false)
       return
     }
 
-    if (displayedScore === currentScoreStr && displayedStatus === status) return
+    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== status
+    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-    ispuTimerRef.current = setTimeout(() => {
+    if (!isScoreChanged && !isPollutantChanged) return
+
+    setIsTransitioningMetrics(true)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+
+    metricsTimerRef.current = setTimeout(() => {
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(status)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
       requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
+        setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [activeDeviceId, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted])
+  }, [activeDeviceId, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
   useEffect(() => {
-    if (prevDeviceIdRef.current !== activeDeviceId) return
-    if (displayedPm25 === pm25Formatted && displayedCo === coFormatted) return
-
-    setIsTransitioningPollutants(true)
-    if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
-    pollutantTimerRef.current = setTimeout(() => {
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      requestAnimationFrame(() => {
-        setIsTransitioningPollutants(false)
-      })
-    }, 180)
-  }, [activeDeviceId, pm25Formatted, coFormatted, displayedPm25, displayedCo])
-
-  useEffect(() => {
     return () => {
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
     }
   }, [])
 
@@ -902,7 +887,7 @@ export default function RekomendasiMitigasiClient({
                     )}
                   </div>
                   <div className={`flex flex-col items-start transition-all duration-200 ease-out ${
-                    isTransitioningData || isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                    isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <span
                       className="font-mono font-bold leading-none tracking-tighter transition-colors duration-500"
@@ -934,7 +919,7 @@ export default function RekomendasiMitigasiClient({
                       <div key={p.label} className="flex flex-col">
                         <span className="font-mono text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase">{p.label}</span>
                         <span className={`font-mono text-[22px] md:text-[24px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                          isTransitioningData || isTransitioningPollutants ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                          isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                         }`}>{p.value}</span>
                         <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
                       </div>

@@ -29,67 +29,50 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
   const pm25Str = data?.sensor_readings?.pm25 != null ? Number(data.sensor_readings.pm25).toFixed(1) : '--'
   const coStr = data?.sensor_readings?.co != null ? Number(data.sensor_readings.co).toFixed(1) : '--'
 
-  // State transisi halus untuk skor & status kualitas udara
+  // State transisi serempak untuk skor, status, dan polutan
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatus)
-  const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
-  const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
-
-  // State transisi halus untuk Nilai Parameter Polutan
   const [displayedPm25, setDisplayedPm25] = useState<string>(pm25Str)
   const [displayedCo, setDisplayedCo] = useState<string>(coStr)
-  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
-  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
-
+  const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
+  const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
 
   useEffect(() => {
-    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi ganda
+    // Saat perangkat berganti, sinkronkan semua nilai seketika tanpa transisi terpisah
     if (prevDeviceIdRef.current !== device?.id) {
       prevDeviceIdRef.current = device?.id
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(currentStatus)
       setDisplayedPm25(pm25Str)
       setDisplayedCo(coStr)
-      setIsTransitioningIspu(false)
-      setIsTransitioningPollutants(false)
+      setIsTransitioningMetrics(false)
       return
     }
 
-    if (displayedScore === currentScoreStr && displayedStatus === currentStatus) return
+    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatus
+    const isPollutantChanged = displayedPm25 !== pm25Str || displayedCo !== coStr
 
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-    ispuTimerRef.current = setTimeout(() => {
+    if (!isScoreChanged && !isPollutantChanged) return
+
+    setIsTransitioningMetrics(true)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+
+    metricsTimerRef.current = setTimeout(() => {
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(currentStatus)
-      requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
-      })
-    }, 180)
-  }, [device?.id, currentScoreStr, currentStatus, displayedScore, displayedStatus, pm25Str, coStr])
-
-  useEffect(() => {
-    if (prevDeviceIdRef.current !== device?.id) return
-    if (displayedPm25 === pm25Str && displayedCo === coStr) return
-
-    setIsTransitioningPollutants(true)
-    if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
-    pollutantTimerRef.current = setTimeout(() => {
       setDisplayedPm25(pm25Str)
       setDisplayedCo(coStr)
       requestAnimationFrame(() => {
-        setIsTransitioningPollutants(false)
+        setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [device?.id, pm25Str, coStr, displayedPm25, displayedCo])
+  }, [device?.id, currentScoreStr, currentStatus, displayedScore, displayedStatus, pm25Str, coStr, displayedPm25, displayedCo])
 
   useEffect(() => {
     return () => {
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
     }
   }, [])
 
@@ -122,7 +105,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         <div className="flex flex-col">
           <p className="font-mono text-[10px] tracking-[0.15em] text-[#A09890] uppercase mb-0.5">SKOR</p>
           <div className={`flex items-end justify-between transition-all duration-200 ease-out ${
-            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
           }`}>
             <span
               className="font-mono font-bold text-[52px] leading-none tracking-tighter transition-colors duration-300"
@@ -147,7 +130,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
             <div key={p.label} className="flex flex-col pt-2">
               <span className="font-mono text-[9px] tracking-[0.12em] text-[#A09890] uppercase">{p.label}</span>
               <span className={`font-mono text-[14px] font-semibold text-[#1A1816] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                isTransitioningPollutants ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
               }`}>
                 {p.value}
               </span>

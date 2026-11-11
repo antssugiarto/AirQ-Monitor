@@ -487,70 +487,53 @@ export default function WeatherHero({
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
 
-  // Transisi halus untuk nilai & status ISPU
+  // Transisi serempak untuk skor, status, dan polutan
   const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
-  const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
-  const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
-
-  // Transisi halus untuk parameter polutan (PM2.5 & CO)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
-  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
-  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
-
+  const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
+  const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
 
   useEffect(() => {
-    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi tumpang-tindih
+    // Saat perangkat berganti, sinkronkan semua nilai seketika agar berganti bersamaan
     if (prevDeviceIdRef.current !== device?.id) {
       prevDeviceIdRef.current = device?.id
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(currentStatusText)
       setDisplayedPm25(pm25Formatted)
       setDisplayedCo(coFormatted)
-      setIsTransitioningIspu(false)
-      setIsTransitioningPollutants(false)
+      setIsTransitioningMetrics(false)
       return
     }
 
-    if (displayedScore === currentScoreStr && displayedStatus === currentStatusText) return
+    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
+    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-    ispuTimerRef.current = setTimeout(() => {
+    if (!isScoreChanged && !isPollutantChanged) return
+
+    setIsTransitioningMetrics(true)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+
+    metricsTimerRef.current = setTimeout(() => {
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(currentStatusText)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
       requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
+        setIsTransitioningMetrics(false)
       })
     }, 180)
-  }, [device?.id, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted])
+  }, [device?.id, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
   useEffect(() => {
-    if (prevDeviceIdRef.current !== device?.id) return
-    if (displayedPm25 === pm25Formatted && displayedCo === coFormatted) return
-
-    setIsTransitioningPollutants(true)
-    if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
-    pollutantTimerRef.current = setTimeout(() => {
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      requestAnimationFrame(() => {
-        setIsTransitioningPollutants(false)
-      })
-    }, 180)
-  }, [device?.id, pm25Formatted, coFormatted, displayedPm25, displayedCo])
-
-  useEffect(() => {
     return () => {
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
     }
   }, [])
 
@@ -631,7 +614,7 @@ export default function WeatherHero({
                     <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                   </div>
                   <div className={`transition-all duration-200 ease-out ${
-                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                    isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -663,7 +646,7 @@ export default function WeatherHero({
                             {p.label}
                           </span>
                           <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                            isTransitioningPollutants ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                           }`}>
                             {p.value}
                           </span>
@@ -693,7 +676,7 @@ export default function WeatherHero({
 
                 {/* Angka & Status ISPU */}
                 <div className={`flex flex-col transition-all duration-200 ease-out ${
-                  isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   <div
                     className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -727,7 +710,7 @@ export default function WeatherHero({
                     <div key={p.label} className="flex flex-col">
                       <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
                       <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                        isTransitioningPollutants ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                        isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                       }`}>{p.value}</span>
                       <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
                     </div>
