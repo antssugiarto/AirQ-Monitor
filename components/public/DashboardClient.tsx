@@ -396,6 +396,7 @@ export default function DashboardClient({
               onMarkerClick={handleDeviceChange}
               activeDeviceId={mainDeviceId}
               ispuMode={currentIspuMode}
+              initialLastValidReadings={initialLastValidReadings}
             />
           </AnimateInView>
         </section>

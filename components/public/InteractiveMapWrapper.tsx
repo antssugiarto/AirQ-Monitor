@@ -22,6 +22,7 @@ interface Props {
   onMarkerClick: (deviceId: string) => void
   activeDeviceId: string | null
   ispuMode?: IspuMode
+  initialLastValidReadings?: Record<string, { deviceId: string; fuzzyScore: number; status: string; pm25: number; co: number; timestamp: string | null }>
 }
 
 export default function InteractiveMapWrapper(props: Props) {

@@ -49,23 +49,25 @@ function IspuModeTabs({
   const containerRef = useRef<HTMLDivElement>(null)
   const [lineStyle, setLineStyle] = useState({ left: 0, width: 0 })
 
-  useEffect(() => {
-    const update = () => {
-      if (containerRef.current && isClient) {
-        const activeBtn = containerRef.current.querySelector('[data-active="true"]') as HTMLButtonElement
-        if (activeBtn) {
-          const pr = window.innerWidth >= 1024 ? 16 : 12
-          setLineStyle({
-            left: activeBtn.offsetLeft,
-            width: Math.max(0, activeBtn.offsetWidth - pr),
-          })
-        }
+  const update = () => {
+    if (containerRef.current && isClient) {
+      const activeBtn = containerRef.current.querySelector('[data-active="true"]') as HTMLButtonElement
+      if (activeBtn) {
+        const pr = window.innerWidth >= 1024 ? 16 : 12
+        setLineStyle({
+          left: activeBtn.offsetLeft,
+          width: Math.max(0, activeBtn.offsetWidth - pr),
+        })
       }
     }
-    const t = setTimeout(update, 50)
+  }
+
+  useEffect(() => {
+    update()
+    const r = requestAnimationFrame(update)
     window.addEventListener('resize', update)
     return () => {
-      clearTimeout(t)
+      cancelAnimationFrame(r)
       window.removeEventListener('resize', update)
     }
   }, [mode, isClient])
@@ -197,10 +199,9 @@ export default function WeatherHero({
 
   const handleModeChange = (newMode: IspuMode) => {
     if (newMode === ispuMode) return
+    setInternalMode(newMode)
     if (onIspuModeChange) {
       onIspuModeChange(newMode)
-    } else {
-      setInternalMode(newMode)
     }
     if (typeof window !== 'undefined') {
       localStorage.setItem('airq-ispu-mode', newMode)
@@ -521,7 +522,7 @@ export default function WeatherHero({
       requestAnimationFrame(() => {
         setIsTransitioningMetrics(false)
       })
-    }, 180)
+    }, 120)
   }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
@@ -597,20 +598,21 @@ export default function WeatherHero({
                 </div>
               )}
 
-              {/* Tampilan mobile: ISPU dan parameter polutan berdampingan */}
-              <div className={`flex items-start justify-between gap-4 md:hidden transition-all duration-200 ease-out ${
-                isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-              }`}>
-                <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
-                  <div className="flex flex-col gap-2 sm:gap-3">
-                    <div className="flex items-center gap-1.5 whitespace-nowrap">
-                      <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
-                        SKOR
-                      </span>
-                    </div>
-                    <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
+              {/* Tampilan mobile: Mode switcher di atas, angka dan polutan berdampingan */}
+              <div className="flex flex-col gap-3 sm:gap-4 md:hidden">
+                <div className="flex flex-col gap-2 sm:gap-3">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
+                      SKOR
+                    </span>
                   </div>
-                  <div>
+                  <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
+                </div>
+
+                <div className={`flex items-start justify-between gap-4 transition-all duration-150 ease-out ${
+                  isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                }`}>
+                  <div className="flex flex-col shrink-0">
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
                       style={{ fontSize: 'clamp(56px, 18vw, 90px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.03em' }}
@@ -624,10 +626,8 @@ export default function WeatherHero({
                       {displayedStatus}
                     </p>
                   </div>
-                </div>
 
-                <div className="flex flex-col shrink-0 gap-3 sm:gap-4">
-                  <div className="flex flex-col gap-2 sm:gap-3">
+                  <div className="flex flex-col shrink-0 gap-2 sm:gap-3">
                     <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase whitespace-nowrap">
                       Parameter Polutan
                     </p>
@@ -653,11 +653,8 @@ export default function WeatherHero({
                 </div>
               </div>
 
-              {/* Tampilan desktop: ISPU & Parameter Polutan berdampingan dalam satu container transisi terpadu */}
-              <div className={`hidden md:flex flex-col gap-4 lg:gap-5 transition-all duration-200 ease-out ${
-                isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-              }`}>
-                {/* Header ISPU + Mode Switcher */}
+              {/* Tampilan desktop: Header ISPU di luar container transisi agar tab tidak kedip/lag */}
+              <div className="hidden md:flex flex-col gap-4 lg:gap-5">
                 <div className="flex flex-col gap-2 sm:gap-3">
                   <div className="flex items-center gap-2 whitespace-nowrap">
                     <span className="font-mono text-[12px] tracking-[0.15em] text-[#8C8C8C] font-medium uppercase">
@@ -667,40 +664,44 @@ export default function WeatherHero({
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
 
-                {/* Angka & Status ISPU */}
-                <div className="flex flex-col">
-                  <div
-                    className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
-                    style={{ fontSize: 'clamp(60px, 11vw, 150px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.04em' }}
-                  >
-                    {displayedScore}
+                <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-150 ease-out ${
+                  isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                }`}>
+                  {/* Angka & Status ISPU */}
+                  <div className="flex flex-col">
+                    <div
+                      className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
+                      style={{ fontSize: 'clamp(60px, 11vw, 150px)', color: statusColorHex, lineHeight: 0.9, marginLeft: '-0.04em' }}
+                    >
+                      {displayedScore}
+                    </div>
+                    <p
+                      className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight mt-2 transition-colors duration-300"
+                      style={{ color: statusColorHex }}
+                    >
+                      {displayedStatus}
+                    </p>
                   </div>
-                  <p
-                    className="font-sans font-medium text-[20px] lg:text-[24px] tracking-tight mt-2 transition-colors duration-300"
-                    style={{ color: statusColorHex }}
-                  >
-                    {displayedStatus}
-                  </p>
-                </div>
 
-                {/* Parameter Polutan */}
-                <div className="flex flex-col gap-2 sm:gap-3 pt-1">
-                  <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase">
-                    Parameter Polutan
-                  </p>
-                  <div className="flex items-start gap-8 lg:gap-10">
-                    {[
-                      { label: 'PM2.5', value: displayedPm25, unit: 'µg/m³' },
-                      { label: 'CO',    value: displayedCo,   unit: 'µg/m³' },
-                    ].map(p => (
-                      <div key={p.label} className="flex flex-col">
-                        <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
-                        <span className="font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
-                          {p.value}
-                        </span>
-                        <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
-                      </div>
-                    ))}
+                  {/* Parameter Polutan */}
+                  <div className="flex flex-col gap-2 sm:gap-3 pt-1">
+                    <p className="font-mono text-[12px] tracking-[0.15em] font-medium text-[#8C8C8C] uppercase">
+                      Parameter Polutan
+                    </p>
+                    <div className="flex items-start gap-8 lg:gap-10">
+                      {[
+                        { label: 'PM2.5', value: displayedPm25, unit: 'µg/m³' },
+                        { label: 'CO',    value: displayedCo,   unit: 'µg/m³' },
+                      ].map(p => (
+                        <div key={p.label} className="flex flex-col">
+                          <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
+                          <span className="font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5">
+                            {p.value}
+                          </span>
+                          <span className="font-mono text-[12px] text-[#8C8C8C] mt-0.5">{p.unit}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>

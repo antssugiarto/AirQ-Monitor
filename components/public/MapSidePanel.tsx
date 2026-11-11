@@ -18,16 +18,20 @@ interface Props {
   isOpen: boolean
   ispuMode?: IspuMode
   realtimeFuzzy?: RealtimeFuzzy | null
+  realtimePollutants?: { pm25: number | null; co: number | null } | null
 }
 
-export default function MapSidePanel({ data, location, device, onClose, isOpen, ispuMode = 'regulatory', realtimeFuzzy }: Props) {
+export default function MapSidePanel({ data, location, device, onClose, isOpen, ispuMode = 'regulatory', realtimeFuzzy, realtimePollutants }: Props) {
   const useRealtime = ispuMode === 'realtime' && realtimeFuzzy != null
   const currentScore = useRealtime ? realtimeFuzzy?.score : data?.fuzzy_score
   const currentStatus = useRealtime ? (realtimeFuzzy?.status || 'Mengumpulkan data') : (data?.status || 'Mengumpulkan data')
   const currentScoreStr = currentStatus === 'Mengumpulkan data' || currentScore == null ? '--' : Number(currentScore).toFixed(0)
 
-  const pm25Str = data?.sensor_readings?.pm25 != null ? Number(data.sensor_readings.pm25).toFixed(1) : '--'
-  const coStr = data?.sensor_readings?.co != null ? Number(data.sensor_readings.co).toFixed(1) : '--'
+  const effectivePm25 = realtimePollutants?.pm25 ?? (data?.sensor_readings?.pm25 != null ? Number(data.sensor_readings.pm25) : null)
+  const effectiveCo   = realtimePollutants?.co   ?? (data?.sensor_readings?.co != null ? Number(data.sensor_readings.co) : null)
+
+  const pm25Str = effectivePm25 != null ? Number(effectivePm25).toFixed(1) : '--'
+  const coStr   = effectiveCo != null ? Number(effectiveCo).toFixed(1) : '--'
 
   // State transisi serempak untuk skor, status, dan polutan
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
