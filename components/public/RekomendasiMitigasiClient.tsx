@@ -580,26 +580,23 @@ export default function RekomendasiMitigasiClient({
     const isModeChanged = prevModeRef.current !== ispuMode
     prevModeRef.current = ispuMode
 
-    if (isModeChanged) {
-      setIsTransitioningMetrics(true)
-      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== status
+    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
-      metricsTimerRef.current = setTimeout(() => {
-        setDisplayedScore(currentScoreStr)
-        setDisplayedStatus(status)
-        setDisplayedPm25(pm25Formatted)
-        setDisplayedCo(coFormatted)
-        requestAnimationFrame(() => {
-          setIsTransitioningMetrics(false)
-        })
-      }, 180)
-      return
-    }
+    if (!isModeChanged && !isScoreChanged && !isPollutantChanged) return
 
-    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
-    if (displayedStatus !== status) setDisplayedStatus(status)
-    if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
-    if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
+    setIsTransitioningMetrics(true)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
+
+    metricsTimerRef.current = setTimeout(() => {
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(status)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
+      requestAnimationFrame(() => {
+        setIsTransitioningMetrics(false)
+      })
+    }, 180)
   }, [ispuMode, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, activeDeviceId])
 
   const statusColorHex = getStatusColorHex(displayedStatus)

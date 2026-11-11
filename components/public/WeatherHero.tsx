@@ -533,33 +533,29 @@ export default function WeatherHero({
     setIsTransitioningIspu(false)
   }
 
-  // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah
+  // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah atau nilai berubah
   useEffect(() => {
     if (prevDeviceIdRef.current !== device?.id) return
     const isModeChanged = prevModeRef.current !== ispuMode
     prevModeRef.current = ispuMode
 
-    if (isModeChanged) {
-      setIsTransitioningIspu(true)
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
+    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
 
-      ispuTimerRef.current = setTimeout(() => {
-        setDisplayedScore(currentScoreStr)
-        setDisplayedStatus(currentStatusText)
-        setDisplayedPm25(pm25Formatted)
-        setDisplayedCo(coFormatted)
-        requestAnimationFrame(() => {
-          setIsTransitioningIspu(false)
-        })
-      }, 280)
-      return
-    }
+    if (!isModeChanged && !isScoreChanged && !isPollutantChanged) return
 
-    // Jika mode sama (misal ada live sensor update baru), update nilai seketika tanpa delay fade
-    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
-    if (displayedStatus !== currentStatusText) setDisplayedStatus(currentStatusText)
-    if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
-    if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
+    setIsTransitioningIspu(true)
+    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+
+    ispuTimerRef.current = setTimeout(() => {
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(currentStatusText)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
+      requestAnimationFrame(() => {
+        setIsTransitioningIspu(false)
+      })
+    }, 180)
   }, [ispuMode, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
 
   useEffect(() => {
@@ -646,11 +642,11 @@ export default function WeatherHero({
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
 
-                <div className={`flex items-start justify-between gap-4 transition-all duration-300 ease-out ${
-                  isTransitioningData ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                <div className={`flex items-start justify-between gap-4 transition-all duration-200 ease-out ${
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
-                  <div className={`flex flex-col shrink-0 transition-all duration-300 ease-out ${
-                    isTransitioningIspu ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                  <div className={`flex flex-col shrink-0 transition-all duration-200 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -679,8 +675,8 @@ export default function WeatherHero({
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">
                             {p.label}
                           </span>
-                          <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-300 ease-out ${
-                            isTransitioningIspu ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                          <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
+                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                           }`}>
                             {p.value}
                           </span>
@@ -705,12 +701,12 @@ export default function WeatherHero({
                   <IspuModeTabs mode={ispuMode} onChange={handleModeChange} isClient={isClient} />
                 </div>
 
-                <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-300 ease-out ${
-                  isTransitioningData ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-200 ease-out ${
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   {/* Angka & Status ISPU */}
-                  <div className={`flex flex-col transition-all duration-300 ease-out ${
-                    isTransitioningIspu ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                  <div className={`flex flex-col transition-all duration-200 ease-out ${
+                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -738,8 +734,8 @@ export default function WeatherHero({
                       ].map(p => (
                         <div key={p.label} className="flex flex-col">
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
-                          <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-300 ease-out ${
-                            isTransitioningIspu ? 'opacity-0 translate-y-1.5' : 'opacity-100 translate-y-0'
+                          <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
+                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                           }`}>
                             {p.value}
                           </span>

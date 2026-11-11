@@ -101,13 +101,13 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         </button>
       </div>
 
-      <div className={`p-4 flex flex-col gap-4 transition-all duration-200 ease-out ${
-        isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
-      }`}>
+      <div className="p-4 flex flex-col gap-4">
 
         <div className="flex flex-col">
           <p className="font-mono text-[10px] tracking-[0.15em] text-[#A09890] uppercase mb-0.5">SKOR</p>
-          <div className="flex items-end justify-between">
+          <div className={`flex items-end justify-between transition-all duration-200 ease-out ${
+            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+          }`}>
             <span
               className="font-mono font-bold text-[52px] leading-none tracking-tighter transition-colors duration-300"
               style={{ color: colorHex }}
@@ -130,7 +130,9 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
           ].map(p => (
             <div key={p.label} className="flex flex-col pt-2">
               <span className="font-mono text-[9px] tracking-[0.12em] text-[#A09890] uppercase">{p.label}</span>
-              <span className="font-mono text-[14px] font-semibold text-[#1A1816] leading-tight mt-0.5">
+              <span className={`font-mono text-[14px] font-semibold text-[#1A1816] leading-tight mt-0.5 transition-all duration-200 ease-out ${
+                isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+              }`}>
                 {p.value}
               </span>
               <span className="font-mono text-[9px] text-[#A09890]">{p.unit}</span>
