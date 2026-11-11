@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/admin'
 import PublicAppSlider from '@/components/public/PublicAppSlider'
 import { profiles, Profile } from '@/lib/constants/recommendations'
-import { IspuMode, Location } from '@/types'
+import { AirQualityResultWithReading, IspuMode, Location } from '@/types'
 import { calculateDistance } from '@/lib/utils/haversine'
 import { loadInitialAiData } from '@/lib/server/loadInitialAiData'
 import { loadLastValidReadings } from '@/lib/server/loadLastValidReadings'
@@ -61,7 +61,7 @@ export default async function RekomendasiPage() {
         dominant_pollutant: null,
         created_at: ts,
         sensor_readings: null,
-      } as any)
+      } as AirQualityResultWithReading)
       existingDeviceIds.add(dev.id)
     }
   }

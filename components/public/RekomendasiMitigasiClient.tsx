@@ -294,14 +294,6 @@ export default function RekomendasiMitigasiClient({
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
-  const isSensorProblematic = deviceOperationalStatus === 'Bermasalah' ||
-    activeDevice?.sensor_pm25_status === 'Bermasalah' ||
-    activeDevice?.sensor_co_status === 'Bermasalah' ||
-    (hasSensors && (
-      Number(sensorReadings.pm25) <= 0 || Number(sensorReadings.pm25) > 2000 ||
-      Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
-    ))
-
   const isReadingValid = !isAbnormal && hasSensors &&
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
@@ -311,6 +303,7 @@ export default function RekomendasiMitigasiClient({
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
   }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
+  // Cache pembacaan valid terakhir per perangkat (fallback saat nonaktif/bermasalah)
   const lastValidMapRef = useRef<Record<string, {
     fuzzyScore: number
     status: AirQualityStatus

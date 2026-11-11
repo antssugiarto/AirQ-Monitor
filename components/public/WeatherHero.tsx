@@ -112,7 +112,7 @@ function IspuModeTabs({
   )
 }
 
-// Hero section utama beranda publik dengan tampilan editorial
+// Hero section beranda publik
 export default function WeatherHero({
   data,
   location,
@@ -138,7 +138,7 @@ export default function WeatherHero({
   const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 })
   const tabsRef = useRef<HTMLDivElement>(null)
 
-  // Cache rekomendasi AI per kondisi aktif (client-side, tidak direset antar render)
+  // Cache rekomendasi AI aktif
   const [aiDataCache, setAiDataCache] = useState<Record<string, Record<string, string[]>>>(() => {
     const map: Record<string, Record<string, string[]>> = {}
     if (initialAiData) {
@@ -148,7 +148,6 @@ export default function WeatherHero({
     }
     return map
   })
-  // Mencegah fetch ulang untuk kondisi yang sudah pernah di-fetch
   const fetchedKeysRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
@@ -171,7 +170,7 @@ export default function WeatherHero({
     }
   }, [initialProfile, propsIspuMode])
 
-  // Fallback data dan lokasi agar UI tidak macet
+  // Fallback data dan lokasi
   const effectiveData = data ?? (device ? {
     id: null,
     device_id: device.id,
@@ -190,7 +189,6 @@ export default function WeatherHero({
     created_at: device.created_at,
   } : null)
 
-  // Mode perhitungan ISPU: Waktu nyata (live 5s) atau Regulasi (1 jam)
   const [internalMode, setInternalMode] = useState<IspuMode>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('airq-ispu-mode') as IspuMode
@@ -199,7 +197,7 @@ export default function WeatherHero({
     return propsIspuMode || 'realtime'
   })
 
-  // Sinkronkan internalMode jika propsIspuMode berubah dari luar
+  // Sinkronkan mode saat prop berubah
   useEffect(() => {
     if (propsIspuMode && propsIspuMode !== internalMode) {
       setInternalMode(propsIspuMode)
@@ -243,15 +241,6 @@ export default function WeatherHero({
 
   const isAbnormal = deviceOperationalStatus !== 'Aktif'
 
-  // Sensor dianggap bermasalah jika statusnya Bermasalah atau angka pembacaan melampaui batas wajar
-  const isSensorProblematic = deviceOperationalStatus === 'Bermasalah' ||
-    device?.sensor_pm25_status === 'Bermasalah' ||
-    device?.sensor_co_status === 'Bermasalah' ||
-    (hasSensors && (
-      Number(sensorReadings.pm25) <= 0 || Number(sensorReadings.pm25) > 2000 ||
-      Number(sensorReadings.co) <= 0   || Number(sensorReadings.co) > 200000
-    ))
-
   const isReadingValid = !isAbnormal && hasSensors &&
     Number(sensorReadings.pm25) > 0 && Number(sensorReadings.pm25) <= 2000 &&
     Number(sensorReadings.co) > 0   && Number(sensorReadings.co) <= 200000
@@ -261,8 +250,7 @@ export default function WeatherHero({
     return evaluateAirQuality(Number(sensorReadings.pm25), Number(sensorReadings.co))
   }, [isReadingValid, sensorReadings?.pm25, sensorReadings?.co])
 
-  // Simpan nilai valid terakhir per perangkat agar saat sensor bermasalah atau nonaktif,
-  // sistem tetap menampilkan nilai terakhir saat normal (termasuk saat refresh atau ganti perangkat).
+  // Cache pembacaan valid terakhir per perangkat (fallback saat nonaktif/bermasalah)
   const lastValidMapRef = useRef<Record<string, {
     fuzzyScore: number
     status: AirQualityStatus
@@ -515,25 +503,23 @@ export default function WeatherHero({
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
-  const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
-  const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
+  const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
   const prevModeRef = useRef(ispuMode)
 
-  // Saat perangkat berganti (pilih perangkat di peta / dropdown):
-  // sinkronkan semua nilai seketika selama isTransitioningData aktif pada parent
   if (prevDeviceIdRef.current !== device?.id) {
     prevDeviceIdRef.current = device?.id
     prevModeRef.current = ispuMode
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
     setDisplayedScore(currentScoreStr)
     setDisplayedStatus(currentStatusText)
     setDisplayedPm25(pm25Formatted)
     setDisplayedCo(coFormatted)
-    setIsTransitioningIspu(false)
+    setIsTransitioningMetrics(false)
   }
 
-  // Transisi halus nilai skor, status & nilai polutan saat tab ISPU berpindah atau nilai berubah
+  // Transisi nilai skor, status & polutan saat tab ISPU berpindah atau nilai berubah
   useEffect(() => {
     if (prevDeviceIdRef.current !== device?.id) return
     const isModeChanged = prevModeRef.current !== ispuMode
@@ -544,23 +530,23 @@ export default function WeatherHero({
 
     if (!isModeChanged && !isScoreChanged && !isPollutantChanged) return
 
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+    setIsTransitioningMetrics(true)
+    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
 
-    ispuTimerRef.current = setTimeout(() => {
+    metricsTimerRef.current = setTimeout(() => {
       setDisplayedScore(currentScoreStr)
       setDisplayedStatus(currentStatusText)
       setDisplayedPm25(pm25Formatted)
       setDisplayedCo(coFormatted)
       requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
+        setIsTransitioningMetrics(false)
       })
     }, 180)
   }, [ispuMode, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo, device?.id])
 
   useEffect(() => {
     return () => {
-      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
     }
   }, [])
 
@@ -646,7 +632,7 @@ export default function WeatherHero({
                   isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   <div className={`flex flex-col shrink-0 transition-all duration-200 ease-out ${
-                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                    isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -676,7 +662,7 @@ export default function WeatherHero({
                             {p.label}
                           </span>
                           <span className={`font-mono text-[20px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                           }`}>
                             {p.value}
                           </span>
@@ -706,7 +692,7 @@ export default function WeatherHero({
                 }`}>
                   {/* Angka & Status ISPU */}
                   <div className={`flex flex-col transition-all duration-200 ease-out ${
-                    isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                    isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                   }`}>
                     <div
                       className="font-mono font-bold leading-none tracking-tighter pointer-events-none select-none transition-colors duration-300"
@@ -735,7 +721,7 @@ export default function WeatherHero({
                         <div key={p.label} className="flex flex-col">
                           <span className="font-mono text-[11px] lg:text-[12px] font-medium tracking-[0.1em] text-[#8C8C8C] uppercase pb-[5px]">{p.label}</span>
                           <span className={`font-mono text-[22px] md:text-[24px] lg:text-[28px] font-semibold text-[#2A2A2A] leading-tight mt-0.5 transition-all duration-200 ease-out ${
-                            isTransitioningIspu ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                            isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                           }`}>
                             {p.value}
                           </span>
