@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, startTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Location, Device, DeviceStatus, AirQualityResultWithReading, SensorReading, RealtimeSensorPayload, IspuMode } from '@/types'
@@ -69,7 +69,9 @@ export default function PublicAppSlider({
   }, [initialIspuMode])
 
   const handleIspuModeChange = useCallback((mode: IspuMode) => {
-    setIspuMode(mode)
+    startTransition(() => {
+      setIspuMode(mode)
+    })
     if (typeof window !== 'undefined') {
       localStorage.setItem('airq-ispu-mode', mode)
       document.cookie = `airq-ispu-mode=${mode}; path=/; max-age=31536000; SameSite=Lax`

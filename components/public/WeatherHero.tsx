@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 import Link from 'next/link'
 import { Location, Device, AirQualityResultWithReading, IspuMode, AirQualityStatus } from '@/types'
 import { evaluateAirQuality } from '@/lib/fuzzy'
@@ -62,15 +64,16 @@ function IspuModeTabs({
     }
   }
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     update()
-    const r = requestAnimationFrame(update)
+  }, [mode, isClient])
+
+  useEffect(() => {
     window.addEventListener('resize', update)
     return () => {
-      cancelAnimationFrame(r)
       window.removeEventListener('resize', update)
     }
-  }, [mode, isClient])
+  }, [isClient])
 
   return (
     <div className="flex items-end gap-0 relative z-20" ref={containerRef}>
@@ -199,9 +202,10 @@ export default function WeatherHero({
 
   const handleModeChange = (newMode: IspuMode) => {
     if (newMode === ispuMode) return
-    setInternalMode(newMode)
     if (onIspuModeChange) {
       onIspuModeChange(newMode)
+    } else {
+      setInternalMode(newMode)
     }
     if (typeof window !== 'undefined') {
       localStorage.setItem('airq-ispu-mode', newMode)
@@ -486,52 +490,40 @@ export default function WeatherHero({
   const pm25Formatted = effectivePm25 != null ? effectivePm25.toFixed(1) : '--'
   const coFormatted   = effectiveCo   != null ? effectiveCo.toFixed(1)   : '--'
 
-  // Transisi serempak untuk skor, status, dan polutan
+  // Sinkronisasi nilai serempak untuk skor, status, dan polutan
   const currentScoreStr = activeStatus === 'Mengumpulkan data' ? '--' : activeFuzzyScore.toFixed(0)
   const [displayedScore, setDisplayedScore] = useState<string>(currentScoreStr)
   const [displayedStatus, setDisplayedStatus] = useState<string>(currentStatusText)
   const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
   const [displayedCo, setDisplayedCo] = useState(coFormatted)
-  const [isTransitioningMetrics, setIsTransitioningMetrics] = useState(false)
-  const metricsTimerRef = useRef<NodeJS.Timeout | null>(null)
   const prevDeviceIdRef = useRef(device?.id)
+  const prevIspuModeRef = useRef(ispuMode)
 
-  // Sinkronkan state seketika saat prop device berubah (adjust state during render)
+  // Sinkronkan state seketika saat prop device atau mode berubah (adjust state during render)
   if (prevDeviceIdRef.current !== device?.id) {
     prevDeviceIdRef.current = device?.id
+    prevIspuModeRef.current = ispuMode
+    setDisplayedScore(currentScoreStr)
+    setDisplayedStatus(currentStatusText)
+    setDisplayedPm25(pm25Formatted)
+    setDisplayedCo(coFormatted)
+  } else if (prevIspuModeRef.current !== ispuMode) {
+    prevIspuModeRef.current = ispuMode
     setDisplayedScore(currentScoreStr)
     setDisplayedStatus(currentStatusText)
     setDisplayedPm25(pm25Formatted)
     setDisplayedCo(coFormatted)
   }
 
+  // Update nilai saat sensor realtime mengirimkan data baru (pada perangkat & mode yang sama)
   useEffect(() => {
-    const isScoreChanged = displayedScore !== currentScoreStr || displayedStatus !== currentStatusText
-    const isPollutantChanged = displayedPm25 !== pm25Formatted || displayedCo !== coFormatted
-
-    if (!isScoreChanged && !isPollutantChanged) return
-
-    setIsTransitioningMetrics(true)
-    if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
-
-    metricsTimerRef.current = setTimeout(() => {
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(currentStatusText)
-      setDisplayedPm25(pm25Formatted)
-      setDisplayedCo(coFormatted)
-      requestAnimationFrame(() => {
-        setIsTransitioningMetrics(false)
-      })
-    }, 120)
-  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted, displayedPm25, displayedCo])
+    if (displayedScore !== currentScoreStr) setDisplayedScore(currentScoreStr)
+    if (displayedStatus !== currentStatusText) setDisplayedStatus(currentStatusText)
+    if (displayedPm25 !== pm25Formatted) setDisplayedPm25(pm25Formatted)
+    if (displayedCo !== coFormatted) setDisplayedCo(coFormatted)
+  }, [currentScoreStr, currentStatusText, pm25Formatted, coFormatted, displayedScore, displayedStatus, displayedPm25, displayedCo])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
-
-  useEffect(() => {
-    return () => {
-      if (metricsTimerRef.current) clearTimeout(metricsTimerRef.current)
-    }
-  }, [])
 
   return (
     <div id="hero-section" className="w-full bg-[#F7F5F2] min-h-[100dvh] md:h-[100dvh] flex flex-col relative overflow-visible md:overflow-hidden">
@@ -610,7 +602,7 @@ export default function WeatherHero({
                 </div>
 
                 <div className={`flex items-start justify-between gap-4 transition-all duration-150 ease-out ${
-                  isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   <div className="flex flex-col shrink-0">
                     <div
@@ -665,7 +657,7 @@ export default function WeatherHero({
                 </div>
 
                 <div className={`flex flex-col gap-4 lg:gap-5 transition-all duration-150 ease-out ${
-                  isTransitioningData || isTransitioningMetrics ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
+                  isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                 }`}>
                   {/* Angka & Status ISPU */}
                   <div className="flex flex-col">
@@ -766,7 +758,7 @@ export default function WeatherHero({
                     </div>
                   ) : (
                     <div
-                      key={`${ispuMode}-${activeStatus === 'Mengumpulkan data' ? 'collecting' : profile}`}
+                      key={`${profile}-${activeStatus === 'Mengumpulkan data' ? 'collecting' : 'active'}`}
                       className={`flex flex-col gap-2 sm:gap-2.5 md:gap-3 transition-all duration-200 ease-out animate-fade-subtle ${
                         isTransitioningData ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'
                       }`}

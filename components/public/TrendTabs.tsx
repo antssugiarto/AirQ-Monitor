@@ -128,7 +128,6 @@ export default function TrendTabs({ history, liveReadings = [], deviceId, ispuMo
     if (chartTransitionTimerRef.current) clearTimeout(chartTransitionTimerRef.current)
     chartTransitionTimerRef.current = setTimeout(() => {
       setTimeframe(ispuMode === 'realtime' ? '5s' : '1h')
-      setChartKey(prev => prev + 1)
       requestAnimationFrame(() => setIsChartTransitioning(false))
     }, 180)
   }, [ispuMode, activeTab])
