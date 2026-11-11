@@ -491,22 +491,6 @@ export default function RekomendasiMitigasiClient({
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
 
-  useEffect(() => {
-    if (displayedScore === currentScoreStr && displayedStatus === status) return
-
-    setIsTransitioningIspu(true)
-    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
-    ispuTimerRef.current = setTimeout(() => {
-      setDisplayedScore(currentScoreStr)
-      setDisplayedStatus(status)
-      requestAnimationFrame(() => {
-        setIsTransitioningIspu(false)
-      })
-    }, 180)
-  }, [currentScoreStr, status, displayedScore, displayedStatus])
-
-  const statusColorHex = getStatusColorHex(displayedStatus)
-
   // State transisi halus untuk Parameter Polutan (PM2.5 & CO)
   const effectivePm25 = ispuMode === 'realtime'
     ? (isReadingValid && !lastValidIsNewer
@@ -527,7 +511,40 @@ export default function RekomendasiMitigasiClient({
   const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
   const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
 
+  const prevDeviceIdRef = useRef(activeDeviceId)
+
   useEffect(() => {
+    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi ganda
+    if (prevDeviceIdRef.current !== activeDeviceId) {
+      prevDeviceIdRef.current = activeDeviceId
+      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(status)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
+      setIsTransitioningIspu(false)
+      setIsTransitioningPollutants(false)
+      return
+    }
+
+    if (displayedScore === currentScoreStr && displayedStatus === status) return
+
+    setIsTransitioningIspu(true)
+    if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+    ispuTimerRef.current = setTimeout(() => {
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(status)
+      requestAnimationFrame(() => {
+        setIsTransitioningIspu(false)
+      })
+    }, 180)
+  }, [activeDeviceId, currentScoreStr, status, displayedScore, displayedStatus, pm25Formatted, coFormatted])
+
+  const statusColorHex = getStatusColorHex(displayedStatus)
+
+  useEffect(() => {
+    if (prevDeviceIdRef.current !== activeDeviceId) return
     if (displayedPm25 === pm25Formatted && displayedCo === coFormatted) return
 
     setIsTransitioningPollutants(true)
@@ -539,7 +556,7 @@ export default function RekomendasiMitigasiClient({
         setIsTransitioningPollutants(false)
       })
     }, 180)
-  }, [pm25Formatted, coFormatted, displayedPm25, displayedCo])
+  }, [activeDeviceId, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   useEffect(() => {
     return () => {

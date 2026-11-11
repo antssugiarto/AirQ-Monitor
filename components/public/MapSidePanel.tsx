@@ -35,7 +35,29 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
 
+  // State transisi halus untuk Nilai Parameter Polutan
+  const [displayedPm25, setDisplayedPm25] = useState<string>(pm25Str)
+  const [displayedCo, setDisplayedCo] = useState<string>(coStr)
+  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
+  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
+
+  const prevDeviceIdRef = useRef(device?.id)
+
   useEffect(() => {
+    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi ganda
+    if (prevDeviceIdRef.current !== device?.id) {
+      prevDeviceIdRef.current = device?.id
+      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(currentStatus)
+      setDisplayedPm25(pm25Str)
+      setDisplayedCo(coStr)
+      setIsTransitioningIspu(false)
+      setIsTransitioningPollutants(false)
+      return
+    }
+
     if (displayedScore === currentScoreStr && displayedStatus === currentStatus) return
 
     setIsTransitioningIspu(true)
@@ -47,15 +69,10 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         setIsTransitioningIspu(false)
       })
     }, 180)
-  }, [currentScoreStr, currentStatus, displayedScore, displayedStatus])
-
-  // State transisi halus untuk Nilai Parameter Polutan
-  const [displayedPm25, setDisplayedPm25] = useState<string>(pm25Str)
-  const [displayedCo, setDisplayedCo] = useState<string>(coStr)
-  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
-  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
+  }, [device?.id, currentScoreStr, currentStatus, displayedScore, displayedStatus, pm25Str, coStr])
 
   useEffect(() => {
+    if (prevDeviceIdRef.current !== device?.id) return
     if (displayedPm25 === pm25Str && displayedCo === coStr) return
 
     setIsTransitioningPollutants(true)
@@ -67,7 +84,7 @@ export default function MapSidePanel({ data, location, device, onClose, isOpen, 
         setIsTransitioningPollutants(false)
       })
     }, 180)
-  }, [pm25Str, coStr, displayedPm25, displayedCo])
+  }, [device?.id, pm25Str, coStr, displayedPm25, displayedCo])
 
   useEffect(() => {
     return () => {

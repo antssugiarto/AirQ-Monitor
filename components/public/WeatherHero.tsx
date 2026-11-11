@@ -494,7 +494,29 @@ export default function WeatherHero({
   const [isTransitioningIspu, setIsTransitioningIspu] = useState(false)
   const ispuTimerRef = useRef<NodeJS.Timeout | null>(null)
 
+  // Transisi halus untuk parameter polutan (PM2.5 & CO)
+  const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
+  const [displayedCo, setDisplayedCo] = useState(coFormatted)
+  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
+  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
+
+  const prevDeviceIdRef = useRef(device?.id)
+
   useEffect(() => {
+    // Saat perangkat berganti, sinkronkan nilai langsung tanpa transisi tumpang-tindih
+    if (prevDeviceIdRef.current !== device?.id) {
+      prevDeviceIdRef.current = device?.id
+      if (ispuTimerRef.current) clearTimeout(ispuTimerRef.current)
+      if (pollutantTimerRef.current) clearTimeout(pollutantTimerRef.current)
+      setDisplayedScore(currentScoreStr)
+      setDisplayedStatus(currentStatusText)
+      setDisplayedPm25(pm25Formatted)
+      setDisplayedCo(coFormatted)
+      setIsTransitioningIspu(false)
+      setIsTransitioningPollutants(false)
+      return
+    }
+
     if (displayedScore === currentScoreStr && displayedStatus === currentStatusText) return
 
     setIsTransitioningIspu(true)
@@ -506,17 +528,12 @@ export default function WeatherHero({
         setIsTransitioningIspu(false)
       })
     }, 180)
-  }, [currentScoreStr, currentStatusText, displayedScore, displayedStatus])
+  }, [device?.id, currentScoreStr, currentStatusText, displayedScore, displayedStatus, pm25Formatted, coFormatted])
 
   const statusColorHex = getStatusColorHex(displayedStatus)
 
-  // Transisi halus untuk parameter polutan (PM2.5 & CO)
-  const [displayedPm25, setDisplayedPm25] = useState(pm25Formatted)
-  const [displayedCo, setDisplayedCo] = useState(coFormatted)
-  const [isTransitioningPollutants, setIsTransitioningPollutants] = useState(false)
-  const pollutantTimerRef = useRef<NodeJS.Timeout | null>(null)
-
   useEffect(() => {
+    if (prevDeviceIdRef.current !== device?.id) return
     if (displayedPm25 === pm25Formatted && displayedCo === coFormatted) return
 
     setIsTransitioningPollutants(true)
@@ -528,7 +545,7 @@ export default function WeatherHero({
         setIsTransitioningPollutants(false)
       })
     }, 180)
-  }, [pm25Formatted, coFormatted, displayedPm25, displayedCo])
+  }, [device?.id, pm25Formatted, coFormatted, displayedPm25, displayedCo])
 
   useEffect(() => {
     return () => {
