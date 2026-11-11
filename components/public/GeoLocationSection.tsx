@@ -43,6 +43,16 @@ export default function GeoLocationSection({
   const requestIdRef = useRef(0)
   const animTimerRef = useRef<NodeJS.Timeout | null>(null)
   const delayTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const refreshTimerRef = useRef<NodeJS.Timeout | null>(null)
+  const lastKnownSensorRef = useRef<{ location: Location; distance: number } | null>(
+    initialNearestSensor ?? null
+  )
+
+  useEffect(() => {
+    if (state.sensor) {
+      lastKnownSensorRef.current = state.sensor
+    }
+  }, [state.sensor])
 
   const transitionTo = useCallback((nextState: GeoState) => {
     setIsExiting(true)
@@ -101,7 +111,7 @@ export default function GeoLocationSection({
           onNearestFound(dev.id)
         }
 
-        if (isInitial && state.status === 'success' && state.sensor?.location.id === closest.id) {
+        if (state.status === 'success' && state.sensor?.location.id === closest.id) {
           setState({
             status: 'success',
             sensor: { location: closest, distance: minDist },
@@ -132,45 +142,39 @@ export default function GeoLocationSection({
       transitionTo({ status: 'loading', sensor: null })
     }
 
-    let fallbackTimer: NodeJS.Timeout | null = null
+    const knownSensor = state.sensor || lastKnownSensorRef.current
 
-    // Fallback cepat dari cache jika respons GPS browser/OS melebihi 350ms
-    if (!isInitial) {
-      fallbackTimer = setTimeout(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
+
+    // Jeda transisi visual cepat (~350ms): animasi spawn "Mencari lokasi..." tampil mulus
+    // lalu kembali menampilkan sensor terdekat tanpa menunggu lambatnya GPS browser/OS
+    if (!isInitial && knownSensor) {
+      refreshTimerRef.current = setTimeout(() => {
         if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
-        const cachedLat = localStorage.getItem('airq-user-lat')
-        const cachedLon = localStorage.getItem('airq-user-lon')
-        if (cachedLat && cachedLon) {
-          const lat = parseFloat(cachedLat)
-          const lon = parseFloat(cachedLon)
-          if (!isNaN(lat) && !isNaN(lon)) {
-            findNearest(lat, lon, false, startTime)
-          }
-        }
+        transitionTo({
+          status: 'success',
+          sensor: knownSensor,
+        })
       }, 350)
     }
 
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords: { latitude: lat, longitude: lon } }) => {
-          if (fallbackTimer) clearTimeout(fallbackTimer)
+          if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
           findNearest(lat, lon, isInitial, startTime)
         },
         () => {
-          if (fallbackTimer) clearTimeout(fallbackTimer)
+          if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
           if (!isMountedRef.current || currentReqId !== requestIdRef.current) return
 
-          // Coba koordinat tersimpan sebelum menganggap lokasi tidak dapat diakses
-          const cachedLat = localStorage.getItem('airq-user-lat')
-          const cachedLon = localStorage.getItem('airq-user-lon')
-          if (cachedLat && cachedLon) {
-            const lat = parseFloat(cachedLat)
-            const lon = parseFloat(cachedLon)
-            if (!isNaN(lat) && !isNaN(lon)) {
-              findNearest(lat, lon, isInitial, startTime)
-              return
-            }
+          if (knownSensor) {
+            transitionTo({
+              status: 'success',
+              sensor: knownSensor,
+            })
+            return
           }
 
           const elapsed = Date.now() - startTime
@@ -186,12 +190,19 @@ export default function GeoLocationSection({
         { enableHighAccuracy: false, timeout: 2500, maximumAge: 300000 }
       )
     } catch {
-      if (fallbackTimer) clearTimeout(fallbackTimer)
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
       if (isMountedRef.current && currentReqId === requestIdRef.current) {
-        transitionTo({ status: 'error', sensor: null })
+        if (knownSensor) {
+          transitionTo({
+            status: 'success',
+            sensor: knownSensor,
+          })
+        } else {
+          transitionTo({ status: 'error', sensor: null })
+        }
       }
     }
-  }, [findNearest, transitionTo])
+  }, [findNearest, state.sensor, transitionTo])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -213,6 +224,7 @@ export default function GeoLocationSection({
       isMountedRef.current = false
       if (animTimerRef.current) clearTimeout(animTimerRef.current)
       if (delayTimerRef.current) clearTimeout(delayTimerRef.current)
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
     }
   }, [findNearest, initialNearestSensor, requestLocation])
 
