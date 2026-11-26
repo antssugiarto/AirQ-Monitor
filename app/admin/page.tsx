@@ -13,7 +13,7 @@ export default async function AdminBerandaPage() {
   const [{ data: devices }, { data: notifications }, { count: notifTodayCount }] = await Promise.all([
     supabase
       .from('devices')
-      .select('id, name, last_seen_at, sensor_pm25_status, sensor_co_status, is_active')
+      .select('id, name, last_seen_at, sensor_status, is_active')
       .order('name'),
     supabase
       .from('notification_logs')

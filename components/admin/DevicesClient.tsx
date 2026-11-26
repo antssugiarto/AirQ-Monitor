@@ -153,7 +153,7 @@ function DetailModal({ device, onClose }: { device: DeviceWithLocation; onClose:
             },
             { label: 'Nama',           value: device.name },
             { label: 'Lokasi',         value: device.locations?.name ?? <span className="text-[#8C8C8C]">Belum dipasang</span> },
-            { label: 'Status',         value: <StatusText status={!online ? 'Nonaktif' : (device.sensor_pm25_status === 'Bermasalah' || device.sensor_co_status === 'Bermasalah') ? 'Bermasalah' : 'Aktif'} /> },
+            { label: 'Status',         value: <StatusText status={!online ? 'Nonaktif' : device.sensor_status === 'Bermasalah' ? 'Bermasalah' : 'Aktif'} /> },
             { label: 'Terakhir Aktif', value: online ? 'Sekarang' : device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('id-ID') : 'Belum pernah' },
           ].map(row => (
             <div key={row.label} className="flex items-center justify-between px-4 py-3">
@@ -357,9 +357,8 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
               return {
                 ...d,
                 is_active: payload.status === 'Nonaktif' ? false : true,
-                sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
-                sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
-                last_seen_at: nowIso,
+                sensor_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : (payload.status === 'Nonaktif' ? null : d.sensor_status)),
+                last_seen_at: payload.status === 'Nonaktif' ? d.last_seen_at : nowIso,
               }
             }
             return d
@@ -387,8 +386,7 @@ export default function DevicesClient({ initialDevices, initialLocations }: { in
 
   const getDeviceStatus = (dev: DeviceWithLocation): DeviceStatus => {
     if (!isOnline(dev)) return 'Nonaktif'
-    const hasBroken = dev.sensor_pm25_status === 'Bermasalah' || dev.sensor_co_status === 'Bermasalah'
-    return hasBroken ? 'Bermasalah' : 'Aktif'
+    return dev.sensor_status === 'Bermasalah' ? 'Bermasalah' : 'Aktif'
   }
 
   const filtered = devices.filter(d => {

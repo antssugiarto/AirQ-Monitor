@@ -16,7 +16,7 @@ export function isDeviceOnline(device?: Device | null, latestReadingTime?: strin
 
 export function getDeviceOperationalStatus(device?: Device | null, latestReadingTime?: string | null): DeviceStatus {
   if (!device || !isDeviceOnline(device, latestReadingTime)) return 'Nonaktif'
-  if (device.sensor_pm25_status === 'Bermasalah' || device.sensor_co_status === 'Bermasalah') {
+  if (device.sensor_status === 'Bermasalah') {
     return 'Bermasalah'
   }
   return 'Aktif'

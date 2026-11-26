@@ -207,13 +207,15 @@ export default function PublicAppSlider({
       return prev.map(d => {
         if (d.id === deviceId) {
           let effStatus: DeviceStatus = (payloadStatus as DeviceStatus) || 'Aktif'
-          let pmStatus: 'Aktif' | 'Bermasalah' = d.sensor_pm25_status || 'Aktif'
-          let coStatus: 'Aktif' | 'Bermasalah' = d.sensor_co_status || 'Aktif'
+          let sensorStatus: 'Aktif' | 'Bermasalah' | null = d.sensor_status ?? 'Aktif'
 
           if (payloadStatus) {
             effStatus = payloadStatus as DeviceStatus
-            pmStatus = payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : pmStatus)
-            coStatus = payloadStatus === 'Bermasalah' ? 'Bermasalah' : (payloadStatus === 'Aktif' ? 'Aktif' : coStatus)
+            sensorStatus = payloadStatus === 'Bermasalah'
+              ? 'Bermasalah'
+              : payloadStatus === 'Aktif'
+                ? 'Aktif'
+                : null
           } else if (reading) {
             const pm = Number(reading.pm25)
             const co = Number(reading.co)
@@ -221,12 +223,10 @@ export default function PublicAppSlider({
             const coBad = isNaN(co) || co <= 0 || co > 200000
             if (pmBad || coBad) {
               effStatus = 'Bermasalah'
-              pmStatus = pmBad ? 'Bermasalah' : 'Aktif'
-              coStatus = coBad ? 'Bermasalah' : 'Aktif'
+              sensorStatus = 'Bermasalah'
             } else {
               effStatus = 'Aktif'
-              pmStatus = 'Aktif'
-              coStatus = 'Aktif'
+              sensorStatus = 'Aktif'
             }
           }
 
@@ -234,8 +234,7 @@ export default function PublicAppSlider({
             ...d,
             is_active: effStatus === 'Nonaktif' ? false : true,
             last_seen_at: effStatus === 'Nonaktif' ? d.last_seen_at : (reading?.created_at || nowIso),
-            sensor_pm25_status: pmStatus,
-            sensor_co_status: coStatus,
+            sensor_status: sensorStatus,
           }
         }
         return d

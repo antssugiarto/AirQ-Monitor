@@ -49,7 +49,7 @@ export default function InteractiveMap({ locations, devices, latestData, onMarke
       const lastValid = initialLastValidReadings?.[dev.id]
       const sr = data?.sensor_readings
       const hasSensors = sr?.pm25 != null && sr?.co != null
-      const isAbnormal = dev.is_active === false || dev.sensor_pm25_status === 'Bermasalah' || dev.sensor_co_status === 'Bermasalah'
+      const isAbnormal = dev.is_active === false || dev.sensor_status === 'Bermasalah'
       const lastValidIsNewer = !!(
         lastValid?.timestamp &&
         sr?.created_at &&

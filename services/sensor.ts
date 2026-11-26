@@ -47,8 +47,7 @@ async function getAdminContact(): Promise<{ email: string; telegramChatId: strin
 
 function computeDeviceStatus(pm25: number, co: number): {
   status: DeviceStatus
-  pm25Status: 'Aktif' | 'Bermasalah'
-  coStatus:   'Aktif' | 'Bermasalah'
+  sensorStatus: 'Aktif' | 'Bermasalah'
   message: string
 } {
   const pm25Abnormal = pm25 <= SENSOR_DEAD_THRESHOLD || pm25 > SENSOR_PM25_MAX_THRESHOLD || isNaN(pm25)
@@ -60,18 +59,16 @@ function computeDeviceStatus(pm25: number, co: number): {
       msg = 'Pembacaan sensor melampaui batas wajar (anomali) dan ditolak oleh sistem pengamanan.'
     }
     return {
-      status:     'Bermasalah',
-      pm25Status: pm25Abnormal ? 'Bermasalah' : 'Aktif',
-      coStatus:   coAbnormal   ? 'Bermasalah' : 'Aktif',
-      message:    msg,
+      status:       'Bermasalah',
+      sensorStatus: 'Bermasalah',
+      message:      msg,
     }
   }
 
   return {
-    status:     'Aktif',
-    pm25Status: 'Aktif',
-    coStatus:   'Aktif',
-    message:    'Perangkat aktif. Semua sensor berfungsi normal.',
+    status:       'Aktif',
+    sensorStatus: 'Aktif',
+    message:      'Perangkat aktif. Semua sensor berfungsi normal.',
   }
 }
 
@@ -213,13 +210,11 @@ export async function setDeviceOffline(deviceId: string, forceNotify = false) {
   const supabase = createAdminClient()
   await supabase.from('devices').update({
     is_active: false,
-    sensor_pm25_status: null,
-    sensor_co_status: null,
+    sensor_status: null,
   }).eq('id', deviceId)
 
   device.is_active = false
-  device.sensor_pm25_status = null
-  device.sensor_co_status = null
+  device.sensor_status = null
 
   // Broadcast status Nonaktif ke semua client yang sedang membuka aplikasi
   broadcastSensorUpdate({
@@ -262,13 +257,11 @@ export async function processSensorData(params: SensorInput) {
   const wasInactive = !device.is_active
   const wasOffline = wasInactive || !device.last_seen_at
 
-  const { status, pm25Status, coStatus, message } = computeDeviceStatus(params.pm25, params.co)
+  const { status, sensorStatus, message } = computeDeviceStatus(params.pm25, params.co)
 
-  const prevPm25Status = device.sensor_pm25_status ?? 'Aktif'
-  const prevCoStatus   = device.sensor_co_status   ?? 'Aktif'
   const prevStatus: DeviceStatus =
-    wasOffline                                                         ? 'Nonaktif' :
-    (prevPm25Status === 'Bermasalah' || prevCoStatus === 'Bermasalah') ? 'Bermasalah' :
+    wasOffline                                    ? 'Nonaktif' :
+    device.sensor_status === 'Bermasalah'         ? 'Bermasalah' :
     'Aktif'
 
   const statusChanged = prevStatus !== status
@@ -280,15 +273,13 @@ export async function processSensorData(params: SensorInput) {
     .update({
       is_active: true,
       last_seen_at: nowIso,
-      sensor_pm25_status: pm25Status,
-      sensor_co_status: coStatus,
+      sensor_status: sensorStatus,
     })
     .eq('id', device.id)
 
   device.is_active = true
   device.last_seen_at = nowIso
-  device.sensor_pm25_status = pm25Status
-  device.sensor_co_status = coStatus
+  device.sensor_status = sensorStatus
 
   // Broadcast realtime ke klien
   const instantRealtimeFuzzy = evaluateAirQuality(params.pm25, params.co)

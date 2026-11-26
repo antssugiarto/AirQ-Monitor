@@ -14,8 +14,7 @@ type DeviceOption = {
   id: string
   name: string
   is_active?: boolean
-  sensor_pm25_status?: string | null
-  sensor_co_status?: string | null
+  sensor_status?: string | null
 }
 
 type LogEntry = { time: string; message: string; isError?: boolean }
@@ -58,15 +57,16 @@ export default function SimulatorPage() {
       setIsLoading(true)
       const { data, error } = await supabase
         .from('devices')
-        .select('id, name, is_active, sensor_pm25_status, sensor_co_status')
+        .select('id, name, is_active, sensor_status')
         .order('name')
 
       if (!error && data && data.length > 0) {
         setDevices(data)
         setDeviceId(data[0].id)
         setDeviceOn(data[0].is_active !== false)
-        setPm25SensorOn(data[0].sensor_pm25_status !== 'Bermasalah')
-        setCoSensorOn(data[0].sensor_co_status !== 'Bermasalah')
+        const isSensorNormal = data[0].sensor_status !== 'Bermasalah'
+        setPm25SensorOn(isSensorNormal)
+        setCoSensorOn(isSensorNormal)
       }
       setIsLoading(false)
     }
@@ -386,8 +386,9 @@ export default function SimulatorPage() {
                         const found = devices.find(d => d.id === newId)
                         if (found) {
                           setDeviceOn(found.is_active !== false)
-                          setPm25SensorOn(found.sensor_pm25_status !== 'Bermasalah')
-                          setCoSensorOn(found.sensor_co_status !== 'Bermasalah')
+                          const isSensorNormal = found.sensor_status !== 'Bermasalah'
+                          setPm25SensorOn(isSensorNormal)
+                          setCoSensorOn(isSensorNormal)
                         }
                       }}
                       className="w-full h-9 px-3 border border-[#E5E2DC] rounded-sm bg-white text-xs text-[#2A2A2A] font-mono focus:outline-none focus:border-[#2A2A2A] transition-colors"

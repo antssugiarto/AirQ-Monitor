@@ -11,8 +11,7 @@ export type DeviceSummary = {
   id: string
   name: string
   last_seen_at: string | null
-  sensor_pm25_status?: 'Aktif' | 'Bermasalah' | null
-  sensor_co_status?: 'Aktif' | 'Bermasalah' | null
+  sensor_status?: 'Aktif' | 'Bermasalah' | null
   is_active?: boolean
 }
 
@@ -24,8 +23,7 @@ function isOnline(device: DeviceSummary): boolean {
 
 function getDeviceStatus(device: DeviceSummary): DeviceStatus {
   if (!isOnline(device)) return 'Nonaktif'
-  const hasBroken = device.sensor_pm25_status === 'Bermasalah' || device.sensor_co_status === 'Bermasalah'
-  return hasBroken ? 'Bermasalah' : 'Aktif'
+  return device.sensor_status === 'Bermasalah' ? 'Bermasalah' : 'Aktif'
 }
 
 function statusColor(status: string) {
@@ -155,9 +153,8 @@ export default function AdminDashboardClient({
               return {
                 ...d,
                 is_active: payload.status === 'Nonaktif' ? false : true,
-                sensor_pm25_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_pm25_status),
-                sensor_co_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : d.sensor_co_status),
-                last_seen_at: nowIso,
+                sensor_status: payload.status === 'Bermasalah' ? 'Bermasalah' : (payload.status === 'Aktif' ? 'Aktif' : (payload.status === 'Nonaktif' ? null : d.sensor_status)),
+                last_seen_at: payload.status === 'Nonaktif' ? d.last_seen_at : nowIso,
               }
             }
             return d

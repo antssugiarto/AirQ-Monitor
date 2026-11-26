@@ -19,8 +19,7 @@ export interface Device {
   location_id: string | null
   is_active: boolean
   last_seen_at: string | null
-  sensor_pm25_status?: 'Aktif' | 'Bermasalah' | null
-  sensor_co_status?: 'Aktif' | 'Bermasalah' | null
+  sensor_status?: 'Aktif' | 'Bermasalah' | null
   created_at: string
 }
 
@@ -127,6 +126,5 @@ export interface DeviceOption {
   id: string
   name: string
   is_active?: boolean
-  sensor_pm25_status?: string | null
-  sensor_co_status?: string | null
+  sensor_status?: string | null
 }
