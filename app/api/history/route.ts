@@ -183,7 +183,91 @@ export async function GET(request: Request) {
     }
   }
 
-  const aggregatedData = Object.values(grouped).sort(
+  const aggregatedData = Object.values(grouped)
+  if (aggregatedData.length > 0) {
+    const timestamps = aggregatedData.map(d => new Date(d.created_at).getTime())
+    const minWindowIso = new Date(Math.min(...timestamps) - 24 * 60 * 60 * 1000).toISOString()
+    const maxWindowIso = new Date(Math.max(...timestamps)).toISOString()
+
+    // Ambil pembacaan sensor valid dalam rentang [min - 24 jam, max] untuk hitung rata-rata 24 jam
+    const srRows: Array<{ created_at: string; pm25: number; co: number }> = []
+    const CHUNK = 1000
+    let offset = 0
+    while (true) {
+      const batchPromises = Array.from({ length: 6 }, (_, i) =>
+        supabase
+          .from('sensor_readings')
+          .select('created_at, pm25, co')
+          .eq('device_id', deviceId)
+          .gte('created_at', minWindowIso)
+          .lte('created_at', maxWindowIso)
+          .gt('pm25', 0)
+          .lte('pm25', SENSOR_PM25_MAX_THRESHOLD)
+          .gt('co', 0)
+          .lte('co', SENSOR_CO_MAX_THRESHOLD)
+          .order('created_at', { ascending: true })
+          .range(offset + i * CHUNK, offset + (i + 1) * CHUNK - 1)
+      )
+      const batchRes = await Promise.all(batchPromises)
+      let done = false
+      for (const res of batchRes) {
+        if (res.error || !res.data || res.data.length === 0) {
+          done = true
+          break
+        }
+        srRows.push(...res.data)
+        if (res.data.length < CHUNK) {
+          done = true
+          break
+        }
+      }
+      if (done) break
+      offset += 6 * CHUNK
+    }
+
+    if (srRows.length > 0) {
+      const parsedSr = srRows.map(r => ({
+        t: new Date(r.created_at).getTime(),
+        pm25: Number(r.pm25) || 0,
+        co: Number(r.co) || 0,
+      }))
+
+      const ascTargets = [...aggregatedData].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      )
+
+      let left = 0
+      let right = 0
+      let sumPm = 0
+      let sumCo = 0
+      let count = 0
+
+      for (const item of ascTargets) {
+        const endMs = new Date(item.created_at).getTime()
+        const startMs = endMs - 24 * 60 * 60 * 1000
+
+        while (right < parsedSr.length && parsedSr[right].t <= endMs) {
+          sumPm += parsedSr[right].pm25
+          sumCo += parsedSr[right].co
+          count++
+          right++
+        }
+        while (left < right && parsedSr[left].t < startMs) {
+          sumPm -= parsedSr[left].pm25
+          sumCo -= parsedSr[left].co
+          count--
+          left++
+        }
+
+        if (count > 0) {
+          item.pm25 = Number((sumPm / count).toFixed(1))
+          item.co = Number((sumCo / count).toFixed(1))
+        }
+      }
+    }
+  }
+
+  aggregatedData.sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   )
   return NextResponse.json({ data: aggregatedData })
