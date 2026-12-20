@@ -11,7 +11,8 @@ function initVapid() {
 
   if (!pub || !priv || pub.startsWith('GANTI') || priv.startsWith('GANTI')) return false
 
-  webpush.setVapidDetails('mailto:airqmonitoradm@gmail.com', pub, priv)
+  const subject = process.env.SMTP_USER ? `mailto:${process.env.SMTP_USER}` : 'mailto:noreply@example.com'
+  webpush.setVapidDetails(subject, pub, priv)
   return true
 }
 

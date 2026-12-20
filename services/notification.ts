@@ -58,7 +58,7 @@ function buildEmailHtml(p: AdminNotifParams): string {
               <table border="0" cellspacing="0" cellpadding="0">
                 <tr>
                   <td style="vertical-align: middle; padding-right: 10px; line-height: 1;">
-                    <img src="https://tlykassjfpfsvwnidawn.supabase.co/storage/v1/object/public/assets/blogo.png" alt="Logo" width="22" height="22" style="display: block; border: 0; outline: none; text-decoration: none;" />
+                    <img src="${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '')}/storage/v1/object/public/assets/blogo.png" alt="Logo" width="22" height="22" style="display: block; border: 0; outline: none; text-decoration: none;" />
                   </td>
                   <td style="vertical-align: middle; line-height: 1;">
                     <span style="font-family: 'IBM Plex Mono', Consolas, Monaco, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; color: #2A2A2A; text-transform: uppercase; display: inline-block;">
@@ -170,7 +170,7 @@ async function sendAdminEmail(p: AdminNotifParams): Promise<boolean> {
     })
 
     await transporter.sendMail({
-      from:    SMTP_FROM ?? `"AirQ Monitor" <${SMTP_USER ?? 'airqmonitoradm@gmail.com'}>`,
+      from:    SMTP_FROM ?? `"AirQ Monitor" <${SMTP_USER ?? 'noreply@example.com'}>`,
       to:      p.recipientEmail,
       subject: 'Notifikasi Status Perangkat',
       html:    buildEmailHtml(p),

@@ -15,14 +15,14 @@
 
 ## Overview
 
-AirQ Monitor tracks fine particulate matter (**PM2.5**) and carbon monoxide (**CO**) in real time, then converts raw sensor readings into air quality scores and categories (**Fuzzy Logic Mamdani**) alongside actionable health protection guidance (**Generative AI**) aligned with Indonesia's **ISPU Permen LHK No. 14/2020** standard.
+AirQ Monitor tracks fine particulate matter (PM2.5) and carbon monoxide (CO) in real time, converts raw sensor readings into air quality scores and categories using Fuzzy Logic Mamdani, and generates health mitigation guidance using Generative AI based on Indonesia's ISPU Permen LHK No. 14/2020 standard.
 
-**Key Features:**
-- **Dual-Mode Monitoring** — **Real-Time** mode (every 5 seconds) and **Regulatory** mode (24-hour moving average updated hourly).
-- **Fuzzy Logic Mamdani** — Computes air quality score (`0–500`), ISPU category, and dominant pollutant using 25 inference rules and *Centroid* defuzzification.
-- **AI Mitigation Recommendations** — Generates a concise summary, tailored advice for 5 user profiles (*General, Children, Elderly, Pregnant Women, Asthma*), and 4 protection protocols without altering server-computed values.
-- **Tiered Cache & Fallback** — Combines `recommendation_cache`, automatic failover from Gemini to Groq, and official Permen LHK No. 14/2020 fallback guidance.
-- **Public & Admin Dashboards** — Interactive location map, trend charts (`5s`–`1d`), Web Push, Email, and Telegram alerts, plus CSV data export.
+What it includes:
+- Real-time monitoring every 5 seconds and hourly regulatory monitoring using a 24-hour moving average.
+- Fuzzy Logic Mamdani scoring (`0–500`), ISPU categorization, and dominant pollutant detection across 25 inference rules with Centroid defuzzification.
+- Health recommendations for five user profiles (General, Children, Elderly, Pregnant Women, Asthma) and four protection protocols, constrained to match server-computed status.
+- Tiered recommendation handling via `recommendation_cache`, automatic failover from Gemini to Groq, and static Permen LHK No. 14/2020 fallback guidance.
+- Public dashboard (location map, trend charts from `5s` to `1d`, Web Push alerts) and admin panel (device/location management, Email & Telegram notifications, CSV export).
 
 ---
 
@@ -31,29 +31,25 @@ AirQ Monitor tracks fine particulate matter (**PM2.5**) and carbon monoxide (**C
 ```text
 AirQ-Monitor/
 ├── hardware/
-│   └── perangkat/perangkat.ino   → NodeMCU V3 ESP8266 firmware (ADS1115, Sharp GP2Y1010AU0F, MQ-7)
-│
-├── app/                          → Next.js 16 (App Router) — UI & API Routes
-│   ├── (public)/                 → Public monitoring dashboard & mitigation details
-│   ├── admin/                    → Admin panel (overview, locations, devices, profile)
-│   ├── login/                    → Admin authentication & account management
-│   └── api/                      → Telemetry ingestion, AI, chart history, push, & CSV export
-│
-├── components/                   → UI components (Leaflet map, ECharts, dashboard widgets)
-├── services/                     → Core business logic (telemetry, Gemini/Groq AI, alerts, realtime)
-├── repositories/                 → Direct Supabase database table access
+│   └── perangkat/perangkat.ino   # NodeMCU V3 ESP8266 firmware (ADS1115, Sharp GP2Y1010AU0F, MQ-7)
+├── app/                          # Next.js 16 (App Router) UI & API routes
+│   ├── (public)/                 # Public monitoring dashboard & mitigation details
+│   ├── admin/                    # Admin panel (overview, locations, devices, profile)
+│   ├── login/                    # Admin authentication & account management
+│   └── api/                      # Telemetry ingestion, AI, chart history, push, & CSV export
+├── components/                   # UI components (Leaflet map, ECharts, dashboard widgets)
+├── services/                     # Core business logic (telemetry, Gemini/Groq AI, alerts, realtime)
+├── repositories/                 # Direct Supabase database table access
 ├── lib/
-│   ├── fuzzy/                    → Fuzzy Logic Mamdani engine (membership, rules, centroid)
-│   ├── ispu/                     → Official ISPU Permen LHK No. 14/2020 formula (benchmark)
-│   ├── constants/                → Regulatory guidelines & static fallback recommendations
-│   ├── server/                   → Server-side initial data loaders (SSR)
-│   └── supabase/                 → Supabase clients (admin, server, client)
-│
+│   ├── fuzzy/                    # Fuzzy Logic Mamdani engine (membership, rules, centroid)
+│   ├── ispu/                     # Official ISPU Permen LHK No. 14/2020 formula (benchmark)
+│   ├── constants/                # Regulatory guidelines & static fallback recommendations
+│   ├── server/                   # Server-side initial data loaders (SSR)
+│   └── supabase/                 # Supabase clients (admin, server, client)
 ├── supabase/
-│   ├── migrations/               → SQL scripts for 8 tables, RLS policies, and Realtime
-│   └── seed.sql                  → Initial seed data for locations and simulated devices
-│
-└── types/                        → Global TypeScript type definitions
+│   ├── migrations/               # SQL scripts for 8 tables, RLS policies, and Realtime
+│   └── seed.sql                  # Initial seed data for locations and simulated devices
+└── types/                        # Global TypeScript type definitions
 ```
 
 ---
@@ -61,24 +57,18 @@ AirQ-Monitor/
 ## How It Works
 
 ```text
-┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
-│  Field Sensors   │ ──→ │  NodeMCU ESP8266 │ ──→ │  Next.js Server  │ ──→ │  Supabase DB     │
-│  Sharp & MQ-7    │     │  POST JSON (5s)  │     │  Fuzzy Mamdani   │     │  Store & Cache   │
-└──────────────────┘     └──────────────────┘     └──────────────────┘     └──────────────────┘
-                                                           │
-                          ┌────────────────────────────────┘
-                          ▼
-                   ┌──────────────────┐     ┌──────────────────┐
-                   │  Generative AI   │ ──→ │  Web & Alerts    │
-                   │  Gemini → Groq   │     │  Public & Admin  │
-                   │  → ISPU Fallback │     │  Push/Email/Tele │
-                   └──────────────────┘     └──────────────────┘
+Field Sensors (Sharp & MQ-7)
+  -> NodeMCU ESP8266 (POST JSON every 5s)
+  -> Next.js Server (Fuzzy Logic Mamdani)
+  -> Supabase DB (Store readings & cache)
+  -> Generative AI (Gemini -> Groq -> ISPU Fallback)
+  -> Web & Alerts (Public dashboard, Admin panel, Push / Email / Telegram)
 ```
 
-1. **Sensor Acquisition** — Sharp GP2Y1010AU0F (PM2.5) and MQ-7 (CO) are sampled via ADS1115 every 1 second after a 60-second baseline calibration, then sent as JSON to the server every 5 seconds.
-2. **Fuzzy Evaluation** — The server computes the air quality score, category, and dominant pollutant using *Fuzzy Logic Mamdani* for both real-time and 24-hour regulatory cycles.
-3. **AI Recommendation** — The server checks `recommendation_cache` first; on a cache miss, it calls Gemini (falling back to Groq on failure) under strict prompt constraints.
-4. **Visualization & Alerts** — The public dashboard updates live, while the admin panel receives real-time notification logs and manages devices and locations.
+1. Sharp GP2Y1010AU0F (PM2.5) and MQ-7 (CO) are sampled via ADS1115 every second after a 60-second baseline calibration, then sent as JSON to the server every 5 seconds.
+2. The server evaluates both real-time readings and 24-hour moving averages using Fuzzy Logic Mamdani to determine the score, category, and dominant pollutant.
+3. For mitigation guidance, the server checks `recommendation_cache` first and only calls Gemini (or Groq on failure) when no cached entry matches.
+4. The public dashboard updates live, while the admin panel tracks notification logs and manages devices and locations.
 
 ---
 
@@ -88,8 +78,8 @@ AirQ-Monitor/
 
 - [Node.js](https://nodejs.org/) v20+ (compatible up to v24)
 - Active [Supabase](https://supabase.com/) project
-- API Keys for [Google Gemini](https://aistudio.google.com/) and [Groq](https://console.groq.com/)
-- *(Optional for hardware upload)* Arduino IDE, CH340 driver, and `esp8266` board package
+- API keys for [Google Gemini](https://aistudio.google.com/) and [Groq](https://console.groq.com/)
+- Arduino IDE, CH340 driver, and `esp8266` board package *(only needed if flashing hardware)*
 
 ### 1. Clone the Repository
 
@@ -100,7 +90,7 @@ cd AirQ-Monitor
 
 ### 2. Set Up Supabase Database
 
-Run the SQL files in `supabase/migrations/` sequentially (from `20240101000000` to `20241127000000`) inside the Supabase **SQL Editor**, then run `supabase/seed.sql` if you need initial sample data.
+Run the SQL files in `supabase/migrations/` sequentially (from `20240101000000` to `20241127000000`) inside the Supabase SQL Editor, then run `supabase/seed.sql` if you need initial sample data.
 
 ### 3. Configure Environment & Run Web App
 
@@ -116,7 +106,7 @@ npm run dev
 
 1. Open `hardware/perangkat/perangkat.ino` in Arduino IDE.
 2. Set `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_URL`, and `DEVICE_ID` to match the device registered in `/admin`.
-3. Select the **`NodeMCU 1.0 (ESP-12E Module)`** board and upload to the device.
+3. Select the `NodeMCU 1.0 (ESP-12E Module)` board and upload to the device.
 
 ---
 
@@ -124,11 +114,11 @@ npm run dev
 
 | Layer | Technology |
 |---|---|
-| **Frontend & API** | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
-| **Visualization** | ECharts, Leaflet |
-| **Database & Realtime** | Supabase (PostgreSQL, Auth, RLS, Realtime) |
-| **AI & Logic** | Google Gemini API, Groq API, Fuzzy Logic Mamdani |
-| **Hardware** | NodeMCU V3 ESP8266, ADS1115, Sharp GP2Y1010AU0F, MQ-7 |
+| Frontend & API | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
+| Visualization | ECharts, Leaflet |
+| Database & Realtime | Supabase (PostgreSQL, Auth, RLS, Realtime) |
+| AI & Logic | Google Gemini API, Groq API, Fuzzy Logic Mamdani |
+| Hardware | NodeMCU V3 ESP8266, ADS1115, Sharp GP2Y1010AU0F, MQ-7 |
 
 ---
 
@@ -137,7 +127,7 @@ npm run dev
 | File | Purpose |
 |---|---|
 | `hardware/perangkat/perangkat.ino` | Sensor reading, baseline calibration, and JSON telemetry transmission |
-| `lib/fuzzy/mamdani.ts` | *Fuzzy Logic Mamdani* inference engine and *Centroid* defuzzification |
+| `lib/fuzzy/mamdani.ts` | Fuzzy Logic Mamdani inference engine and Centroid defuzzification |
 | `services/sensor.ts` | Incoming telemetry processing, 24-hour average, and alert triggers |
-| `services/ai.ts` | Recommendation pipeline: cache → Gemini → Groq → Permen LHK fallback |
+| `services/ai.ts` | Recommendation pipeline (cache, Gemini, Groq, and Permen LHK fallback) |
 | `app/api/sensor-data/route.ts` | API endpoint receiving telemetry payloads from the microcontroller |

@@ -7,8 +7,8 @@
 
 const char* WIFI_SSID     = "WiFi SSID";
 const char* WIFI_PASSWORD = "WiFi Password";
-const char* SERVER_URL    = "https://airqmonitor-id.vercel.app/api/sensor-data";
-const char* DEVICE_ID     = "JRBC8H2D7Z";
+const char* SERVER_URL    = "https://your-domain.vercel.app/api/sensor-data";
+const char* DEVICE_ID     = "YOUR_DEVICE_ID";
 
 const uint8_t PM_LED_PIN     = D5;
 const uint8_t GREEN_LED_PIN  = D6;
