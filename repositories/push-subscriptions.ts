@@ -15,11 +15,16 @@ export async function savePushSubscription(sub: PushSubscriptionRow): Promise<vo
 
 export async function getAllPushSubscriptions(): Promise<PushSubscriptionRow[]> {
   const supabase = createAdminClient()
-  const { data } = await supabase.from('push_subscriptions').select('endpoint, p256dh, auth')
+  const { data } = await supabase
+    .from('push_subscriptions')
+    .select('endpoint, p256dh, auth')
   return (data as PushSubscriptionRow[]) ?? []
 }
 
 export async function deletePushSubscription(endpoint: string): Promise<void> {
   const supabase = createAdminClient()
-  await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint)
+  await supabase
+    .from('push_subscriptions')
+    .delete()
+    .eq('endpoint', endpoint)
 }

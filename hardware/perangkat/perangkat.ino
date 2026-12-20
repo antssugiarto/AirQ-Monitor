@@ -5,10 +5,10 @@
 #include <ESP8266HTTPClient.h>
 #include <WiFiClientSecure.h>
 
-const char* WIFI_SSID     = "Sianindo";
-const char* WIFI_PASSWORD = "laliikaku";
+const char* WIFI_SSID     = "WiFi SSID";
+const char* WIFI_PASSWORD = "WiFi Password";
 const char* SERVER_URL    = "https://airqmonitor-id.vercel.app/api/sensor-data";
-const char* DEVICE_ID     = "TQUI2YQR90";
+const char* DEVICE_ID     = "JRBC8H2D7Z";
 
 const uint8_t PM_LED_PIN     = D5;
 const uint8_t GREEN_LED_PIN  = D6;
