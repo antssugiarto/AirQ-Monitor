@@ -1,106 +1,143 @@
+<div align="center">
+
 # AirQ Monitor
 
-Sistem Cerdas Berbasis Internet of Things (IoT) Menggunakan *Fuzzy Logic Mamdani* dan *Generative AI* untuk Pemantauan Kualitas Udara serta Rekomendasi Mitigasi Risiko, mengacu pada standar Indeks Standar Pencemar Udara (ISPU) Permen LHK No. 14 Tahun 2020.
+**Sistem Pemantauan Kualitas Udara dan Rekomendasi Mitigasi Berbasis IoT**
 
-## Ringkasan Sistem
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
+[![ESP8266](https://img.shields.io/badge/ESP8266-NodeMCU_V3-E7352C?logo=espressif&logoColor=white)](https://www.espressif.com)
 
-AirQ Monitor memantau konsentrasi partikel debu halus (PM2.5) dan gas karbon monoksida (CO) secara waktu nyata menggunakan mikrokontroler NodeMCU V3 ESP8266. Data telemetri dikirim ke server Next.js setiap 5 detik, disimpan ke database PostgreSQL Supabase, dan dievaluasi menggunakan metode *Fuzzy Logic Mamdani* dalam dua mode (waktu nyata dan rata-rata bergerak 24 jam per jam). Hasil klasifikasi tersebut kemudian diterjemahkan oleh *Generative AI* (dengan pembatasan *Prompt Engineering* agar tidak mengubah skor maupun kategori) menjadi narasi rekomendasi mitigasi bagi lima profil pengguna beserta empat protokol perlindungan.
+</div>
 
-## Fitur Utama
+---
 
-- **Pemantauan Dua Mode (Waktu Nyata & Regulasi):** Menampilkan kondisi kualitas udara setiap 5 detik secara waktu nyata dan hasil evaluasi siklus regulasi per jam berbasis rata-rata bergerak 24 jam.
-- **Inferensi *Fuzzy Logic Mamdani*:** Memadukan masukan PM2.5 dan CO dengan 5 himpunan keanggotaan (trapesium-segitiga), 25 aturan inferensi (*severity-max*), implikasi `MIN`, agregasi `MAX`, serta defuzzifikasi *Centroid* pada rentang skor `0–500`.
-- **Rekomendasi Mitigasi *Generative AI*:** Menghasilkan narasi ringkas, rekomendasi tindakan untuk 5 profil (Umum, Anak-Anak, Lansia, Ibu Hamil, Asma), dan 4 protokol perlindungan dalam format JSON terstruktur.
-- **Mekanisme Cache & Cadangan Berlapis:** Memanfaatkan tabel `recommendation_cache` (`result_id` untuk mode regulasi dan `cache_key` untuk mode waktu nyata), pengalihan otomatis dari Gemini ke Groq, serta rekomendasi cadangan resmi Permen LHK No. 14 Tahun 2020.
-- **Panel Publik & Panel Administrasi:** Panel publik menyediakan skor ISPU, peta lokasi (Leaflet), grafik tren (ECharts), dan notifikasi Web Push; panel administrasi menyediakan pengelolaan lokasi, perangkat, status sensor, ekspor CSV, dan log notifikasi *real-time*.
-- **Notifikasi Multi-Kanal:** Mengirim peringatan status perangkat maupun memburuknya kualitas udara melalui Email (SMTP), Bot Telegram, dan Web Push.
+## Ringkasan
 
-## Teknologi
+AirQ Monitor memantau kadar partikel debu halus (**PM2.5**) dan karbon monoksida (**CO**) secara waktu nyata di lapangan, lalu mengubah angka mentah sensor menjadi skor dan kategori kualitas udara (**Fuzzy Logic Mamdani**) serta panduan langkah perlindungan diri (**Generative AI**) sesuai standar **ISPU Permen LHK No. 14 Tahun 2020**.
 
-- **Frontend & Backend:** Next.js 16, React 19, TypeScript, Tailwind CSS v4, ECharts, Leaflet
-- **Database & Realtime:** Supabase (PostgreSQL, Auth, Row Level Security, Realtime)
-- **Generative AI:** Google Gemini API (utama) dan Groq API (cadangan)
-- **Simulasi Fuzzy:** MATLAB Fuzzy Logic Toolbox (`buat_fuzzy.m`, `kualitas_udara.fis`)
-- **Perangkat Keras & Firmware:** NodeMCU V3 ESP8266, ADS1115 16-bit ADC, Sharp GP2Y1010AU0F (PM2.5), MQ-7 4-pin (CO, indikatif), kipas blower 12V (`hardware/perangkat/perangkat.ino`)
+**Fitur Utama:**
+- **Pemantauan Dua Mode** — Mode **Waktu Nyata** (tiap 5 detik) dan mode **Regulasi** (rata-rata bergerak 24 jam tiap 1 jam).
+- **Fuzzy Logic Mamdani** — Menentukan skor (`0–500`), kategori ISPU, dan polutan dominan dari 25 aturan inferensi dengan defuzzifikasi *Centroid*.
+- **Rekomendasi Mitigasi AI** — Menyusun ringkasan kondisi, anjuran untuk 5 profil pengguna (*Umum, Anak-anak, Lansia, Ibu Hamil, Asma*), dan 4 protokol perlindungan tanpa mengubah nilai dari server.
+- **Cache & Cadangan Berlapis** — Menggunakan `recommendation_cache`, pengalihan otomatis Gemini ke Groq, serta rekomendasi cadangan resmi Permen LHK No. 14 Tahun 2020.
+- **Panel Publik & Administrasi** — Peta lokasi, grafik tren (`5s`–`1d`), notifikasi Web Push, Email, Telegram, dan ekspor data CSV.
 
-## Struktur Direktori
+---
+
+## Arsitektur Proyek
 
 ```text
-.
-├── app/                   # Halaman publik, admin, login, dan API routes Next.js
-├── components/            # Komponen UI (panel publik, admin, peta, grafik)
-├── hardware/perangkat/    # Firmware NodeMCU V3 ESP8266 (perangkat.ino)
+AirQ-Monitor/
+├── hardware/
+│   └── perangkat/perangkat.ino   → Firmware NodeMCU V3 ESP8266 (ADS1115, Sharp GP2Y1010AU0F, MQ-7)
+│
+├── app/                          → Next.js 16 (App Router) — UI & API Routes
+│   ├── (public)/                 → Halaman publik & detail rekomendasi mitigasi
+│   ├── admin/                    → Panel administrasi (beranda, lokasi, perangkat, profil)
+│   ├── login/                    → Autentikasi & manajemen akun admin
+│   └── api/                      → Endpoint telemetri, AI, riwayat grafik, push, & ekspor CSV
+│
+├── components/                   → Komponen antarmuka (peta Leaflet, grafik ECharts, UI)
+├── services/                     → Logika utama (telemetri sensor, AI Gemini/Groq, notifikasi, realtime)
+├── repositories/                 → Akses langsung tabel database Supabase
 ├── lib/
-│   ├── constants/         # Pedoman Permen LHK No. 14/2020 & protokol cadangan
-│   ├── fuzzy/             # Implementasi Fuzzy Logic Mamdani (membership, rules, centroid)
-│   ├── ispu/              # Rumus ISPU resmi Permen LHK No. 14/2020 (pembanding)
-│   ├── server/            # Pemuat data awal sisi server (SSR)
-│   ├── supabase/          # Client Supabase (admin, server, client)
-│   └── utils/             # Utilitas status perangkat, warna ISPU, dan jarak Haversine
-├── public/                # Aset statis dan service worker Web Push (sw.js)
-├── repositories/          # Lapisan akses tabel database Supabase
-├── services/              # Logika bisnis (telemetri sensor, AI, notifikasi, push, realtime)
+│   ├── fuzzy/                    → Implementasi Fuzzy Logic Mamdani (membership, rules, centroid)
+│   ├── ispu/                     → Rumus ISPU resmi Permen LHK No. 14/2020 (pembanding)
+│   ├── constants/                → Pedoman baku Permen LHK & rekomendasi cadangan
+│   ├── server/                   → Pemuat data awal sisi server (SSR)
+│   └── supabase/                 → Koneksi Supabase (admin, server, client)
+│
 ├── supabase/
-│   ├── migrations/        # Skrip migrasi SQL (8 tabel, RLS, dan Realtime)
-│   └── seed.sql           # Data awal lokasi dan perangkat simulasi
-├── types/                 # Definisi tipe data TypeScript global
-├── buat_fuzzy.m           # Skrip simulasi MATLAB Fuzzy Logic Toolbox
-└── kualitas_udara.fis     # File model FIS hasil simulasi MATLAB
+│   ├── migrations/               → Skrip SQL pembuatan 8 tabel, RLS, dan Realtime
+│   └── seed.sql                  → Data awal lokasi dan perangkat simulasi
+│
+└── types/                        → Definisi tipe data TypeScript global
 ```
 
-## Prasyarat
+---
 
-- **Node.js** versi 20 LTS atau lebih baru (termasuk v24) beserta `npm`
-- Akun dan proyek **Supabase**
-- API key **Google Gemini** dan **Groq**
-- *(Opsional, untuk pemrograman perangkat keras)* **Arduino IDE**, driver USB-to-Serial (CH340/CH341), dan board package `esp8266` (`ESP8266 Community`)
+## Cara Kerja Sistem
 
-## Cara Menjalankan Proyek
+```text
+┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐     ┌──────────────────┐
+│  Sensor Lapangan │ ──→ │  NodeMCU ESP8266 │ ──→ │  Server Next.js  │ ──→ │  Supabase DB     │
+│  Sharp & MQ-7    │     │  Kirim JSON 5s   │     │  Fuzzy Mamdani   │     │  Simpan & Cache  │
+└──────────────────┘     └──────────────────┘     └──────────────────┘     └──────────────────┘
+                                                           │
+                          ┌────────────────────────────────┘
+                          ▼
+                   ┌──────────────────┐     ┌──────────────────┐
+                   │  Generative AI   │ ──→ │  Web & Notifikasi│
+                   │  Gemini → Groq   │     │  Publik & Admin  │
+                   │  → Cadangan ISPU │     │  Push/Email/Tele │
+                   └──────────────────┘     └──────────────────┘
+```
 
-### 1. Instalasi Aplikasi Web
+1. **Akuisisi Sensor** — Sensor Sharp GP2Y1010AU0F (PM2.5) dan MQ-7 (CO) dibaca melalui ADS1115 setiap 1 detik setelah stabilisasi awal 60 detik, lalu dikirim dalam format JSON ke server setiap 5 detik.
+2. **Evaluasi Fuzzy** — Server menghitung skor, kategori, dan polutan dominan menggunakan *Fuzzy Logic Mamdani* (waktu nyata dan siklus regulasi rata-rata 24 jam).
+3. **Rekomendasi AI** — Server mengecek `recommendation_cache` lebih dulu; jika belum ada, permintaan dikirim ke Gemini (atau Groq jika gagal) dengan batasan *prompt* ketat.
+4. **Visualisasi & Peringatan** — Panel publik menampilkan pembaruan *real-time*, sedangkan panel admin menerima log notifikasi dan mengelola perangkat serta lokasi.
 
-1. Klon repositori dan masuk ke folder proyek:
-   ```bash
-   git clone https://github.com/antssugiarto/AirQ-Monitor.git
-   cd AirQ-Monitor
-   ```
-2. Pasang dependensi:
-   ```bash
-   npm install
-   ```
-3. Salin `.env.example` menjadi `.env.local`, lalu isi variabel lingkungan yang dibutuhkan:
-   - **Supabase:** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-   - **Generative AI:** `GEMINI_API_KEY`, `GROQ_API_KEY`
-   - **Web Push (VAPID):** `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
-   - **Email & Telegram (opsional):** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `TELEGRAM_BOT_TOKEN`
-4. Jalankan server pengembangan:
-   ```bash
-   npm run dev
-   ```
-   Akses aplikasi melalui `http://localhost:3000`. Untuk build produksi, jalankan `npm run build` lalu `npm run start`.
+---
 
-### 2. Pengaturan Database Supabase
+## Cara Menjalankan
 
-Jalankan seluruh file SQL di `supabase/migrations/` secara berurutan pada **SQL Editor** Supabase:
-1. `20240101000000_initial_schema.sql`
-2. `20240102000000_drop_locations_address.sql`
-3. `20240103000000_notification_system.sql`
-4. `20241024000000_realtime_recommendation_cache.sql`
-5. `20241024000001_add_protocols_to_recommendation_cache.sql`
-6. `20241127000000_merge_sensor_status.sql`
+### Prasyarat
 
-*(Opsional)* Jalankan `supabase/seed.sql` jika ingin mengisi data lokasi dan perangkat awal.
+- [Node.js](https://nodejs.org/) v20+ (kompatibel hingga v24)
+- Proyek [Supabase](https://supabase.com/) aktif
+- API Key [Google Gemini](https://aistudio.google.com/) dan [Groq](https://console.groq.com/)
+- *(Opsional untuk upload hardware)* Arduino IDE, driver CH340, dan board package `esp8266`
 
-### 3. Pengaturan Firmware Perangkat Keras
+### 1. Clone Repositori
 
-1. Buka `hardware/perangkat/perangkat.ino` menggunakan Arduino IDE.
-2. Sesuaikan nilai konfigurasi berikut:
-   - `WIFI_SSID` dan `WIFI_PASSWORD` sesuai jaringan Wi-Fi lokal
-   - `SERVER_URL` mengarah ke endpoint `/api/sensor-data` server Anda
-   - `DEVICE_ID` sesuai ID perangkat yang didaftarkan di Panel Administrasi
-3. Pilih board **`NodeMCU 1.0 (ESP-12E Module)`** lalu unggah kode ke perangkat. Seluruh pustaka yang digunakan (`Wire.h`, `ESP8266WiFi.h`, `ESP8266HTTPClient.h`, `WiFiClientSecure.h`) sudah termasuk bawaan paket board `esp8266`.
+```bash
+git clone https://github.com/antssugiarto/AirQ-Monitor.git
+cd AirQ-Monitor
+```
 
-## Cara Penggunaan
+### 2. Setup Database Supabase
 
-- **Panel Publik (`/`):** Memantau skor dan kategori kualitas udara pada mode **Waktu Nyata** atau **Regulasi**, melihat konsentrasi PM2.5 dan CO, peta lokasi, grafik tren polutan (`5s` hingga `1d`), mengaktifkan notifikasi Web Push, serta membuka halaman **Lihat rekomendasi lengkap** untuk memilih panduan berdasarkan 5 profil pengguna.
-- **Panel Administrasi (`/admin`):** Masuk melalui `/login` untuk memantau status perangkat (`Aktif`, `Nonaktif`, `Bermasalah`), mengelola titik lokasi dan perangkat, melihat log notifikasi *real-time*, mengatur profil admin dan ID chat Telegram, serta mengekspor riwayat pembacaan sensor ke CSV.
+Jalankan file SQL di `supabase/migrations/` secara berurutan (dari `20240101000000` hingga `20241127000000`) pada **SQL Editor** Supabase, lalu jalankan `supabase/seed.sql` jika perlu data awal.
+
+### 3. Konfigurasi Lingkungan & Jalankan Web
+
+Salin `.env.example` menjadi `.env.local` dan isi kredensial Anda (`Supabase`, `Gemini`, `Groq`, `VAPID`, serta `SMTP/Telegram` bila menguji notifikasi), lalu jalankan:
+
+```bash
+npm install
+npm run dev
+# Aplikasi berjalan di http://localhost:3000
+```
+
+### 4. Upload Firmware Perangkat *(Opsional)*
+
+1. Buka `hardware/perangkat/perangkat.ino` di Arduino IDE.
+2. Isi `WIFI_SSID`, `WIFI_PASSWORD`, `SERVER_URL`, dan `DEVICE_ID` sesuai perangkat yang didaftarkan di `/admin`.
+3. Pilih board **`NodeMCU 1.0 (ESP-12E Module)`** dan unggah ke perangkat.
+
+---
+
+## Tech Stack
+
+| Lapisan | Teknologi |
+|---|---|
+| **Frontend & API** | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
+| **Visualisasi** | ECharts, Leaflet |
+| **Database & Realtime** | Supabase (PostgreSQL, Auth, RLS, Realtime) |
+| **AI & Logika** | Google Gemini API, Groq API, Fuzzy Logic Mamdani |
+| **Hardware** | NodeMCU V3 ESP8266, ADS1115, Sharp GP2Y1010AU0F, MQ-7 |
+
+---
+
+## File Penting
+
+| File | Fungsi |
+|---|---|
+| `hardware/perangkat/perangkat.ino` | Program pembacaan sensor, kalibrasi baseline, dan pengiriman JSON |
+| `lib/fuzzy/mamdani.ts` | Mesin inferensi *Fuzzy Logic Mamdani* dan defuzzifikasi *Centroid* |
+| `services/sensor.ts` | Pemrosesan data sensor masuk, rata-rata 24 jam, dan pemicu notifikasi |
+| `services/ai.ts` | Alur rekomendasi cache → Gemini → Groq → cadangan Permen LHK |
+| `app/api/sensor-data/route.ts` | Endpoint penerima data telemetri dari mikrokontroler |
